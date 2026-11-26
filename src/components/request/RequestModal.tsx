@@ -280,7 +280,7 @@ export function RequestModal({
 
               {step === 1 ? (
                 <div className="modal-slide-enter space-y-4">
-                  <p className="rounded-[9px] bg-[#e3f0ff] p-4 text-[13px] leading-relaxed text-[#21496b]">
+                  <p className="bg-info-50 text-info-700 rounded-[9px] p-4 text-[13px] leading-relaxed">
                     Informe o CNPJ e o CEP do estabelecimento. A validação verifica o formato e os
                     dígitos do CNPJ, sem consultar a Receita Federal.
                   </p>
@@ -313,7 +313,7 @@ export function RequestModal({
 
               {step === 2 ? (
                 <div className="modal-slide-enter space-y-4">
-                  <p className="rounded-[9px] bg-[#e3f0ff] p-4 text-[13px] leading-relaxed text-[#21496b]">
+                  <p className="bg-info-50 text-info-700 rounded-[9px] p-4 text-[13px] leading-relaxed">
                     O endereço informado deve corresponder ao endereço cadastral do estabelecimento.
                     A conferência documental será feita pela equipe.
                   </p>

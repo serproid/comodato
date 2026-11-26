@@ -9,7 +9,7 @@ export function BeveragePortfolio() {
   const { openRequest } = useRequestModal()
 
   return (
-    <section id="portfolio" className="py-14 sm:py-16 lg:py-[90px]">
+    <section id="conheca" className="py-14 sm:py-16 lg:py-[90px]">
       <Container>
         <SectionHeading
           eyebrow="Conheça nosso portfólio"
@@ -21,7 +21,7 @@ export function BeveragePortfolio() {
           {beverageCategories.map((category) => (
             <article
               key={category.slug}
-              className="border-wine-800/50 flex flex-col rounded-[19px] border bg-[linear-gradient(180deg,#ffffff_65%,#fff3f1)] p-3 sm:rounded-[22px] sm:p-6"
+              className="border-wine-border flex flex-col rounded-[19px] border bg-[linear-gradient(180deg,#ffffff_65%,var(--color-cream))] p-3 sm:rounded-[22px] sm:p-6"
             >
               <Media
                 slug={category.slug}
@@ -44,7 +44,7 @@ export function BeveragePortfolio() {
                     'mt-3 w-full px-2 text-[10px] sm:mt-4 sm:h-[46px] sm:w-fit sm:px-5 sm:text-sm',
                 })}
               >
-                Conhecer categoria
+                Consultar disponibilidade
               </button>
             </article>
           ))}

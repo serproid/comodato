@@ -1,6 +1,5 @@
 import { X } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { buttonStyles } from '@/components/ui/buttonStyles'
 import { Container } from '@/components/ui/Container'
 import { Logo } from '@/components/ui/Logo'
@@ -8,11 +7,9 @@ import { useRequestModal } from '@/components/request/requestModalContext'
 import { cn } from '@/lib/cn'
 
 const navLinks = [
-  { label: 'Início', href: '#inicio' },
-  { label: 'Quem somos', href: '#sobre' },
   { label: 'Equipamentos', href: '#equipamentos' },
-  { label: 'Bebidas', href: '#portfolio' },
-  { label: 'Contato', href: '#rodape' },
+  { label: 'Como funciona', href: '#como' },
+  { label: 'Atendimento', href: '#atendimento' },
 ]
 
 export function SiteHeader() {
@@ -20,16 +17,16 @@ export function SiteHeader() {
   const { openRequest } = useRequestModal()
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/95 shadow-[0_3px_15px_rgba(0,0,0,0.06)] backdrop-blur-md">
+    <header className="bg-brand-600 sticky top-0 z-40 text-white shadow-[0_3px_15px_rgba(0,0,0,0.14)]">
       <Container className="relative flex min-h-16 items-center justify-between gap-4 lg:min-h-[82px]">
-        <Logo className="shrink-0" />
+        <Logo tone="light" className="shrink-0" />
 
         <nav
-          className="text-ink hidden items-center gap-7 text-[13px] font-bold lg:flex"
+          className="hidden items-center gap-7 text-[13px] font-extrabold lg:flex"
           aria-label="Navegação principal"
         >
           {navLinks.map((link) => (
-            <a key={link.href} href={link.href} className="hover:text-brand-600 transition-colors">
+            <a key={link.href} href={link.href} className="text-white/90 hover:text-white">
               {link.label}
             </a>
           ))}
@@ -45,7 +42,7 @@ export function SiteHeader() {
               className: 'hidden min-[420px]:inline-flex',
             })}
           >
-            Quero solicitar equipamento
+            Quero me cadastrar agora
           </button>
 
           <button
@@ -54,7 +51,7 @@ export function SiteHeader() {
             aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'}
             aria-expanded={menuOpen}
             aria-controls="mobile-nav"
-            className="text-ink flex size-11 flex-col items-center justify-center gap-1.5 lg:hidden"
+            className="flex size-11 flex-col items-center justify-center gap-1.5 text-white lg:hidden"
           >
             {menuOpen ? (
               <X className="size-6" />
@@ -71,7 +68,7 @@ export function SiteHeader() {
         <div
           id="mobile-nav"
           className={cn(
-            'absolute inset-x-0 top-full border-t border-slate-100 bg-white px-5 py-2 shadow-[0_12px_20px_rgba(0,0,0,0.08)] lg:hidden',
+            'bg-brand-700 absolute inset-x-0 top-full px-5 py-2 shadow-[0_12px_20px_rgba(0,0,0,0.18)] lg:hidden',
             menuOpen ? 'block' : 'hidden',
           )}
         >
@@ -81,7 +78,7 @@ export function SiteHeader() {
                 key={link.href}
                 href={link.href}
                 onClick={() => setMenuOpen(false)}
-                className="text-ink border-b border-slate-100 py-3.5 text-[15px] font-semibold"
+                className="border-b border-white/20 py-3.5 text-[15px] font-semibold text-white"
               >
                 {link.label}
               </a>
@@ -93,16 +90,10 @@ export function SiteHeader() {
               setMenuOpen(false)
               openRequest()
             }}
-            className={buttonStyles({ className: 'mt-4 mb-2 w-full' })}
+            className={buttonStyles({ variant: 'wine', className: 'mt-4 mb-2 w-full' })}
           >
-            Quero solicitar equipamento
+            Quero me cadastrar agora
           </button>
-          <Link
-            to="/admin/login"
-            className="text-muted hover:text-ink block pb-3 text-center text-xs font-medium"
-          >
-            Acesso administrativo
-          </Link>
         </div>
       </Container>
     </header>

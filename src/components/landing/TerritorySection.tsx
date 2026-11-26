@@ -29,7 +29,7 @@ export function TerritorySection() {
             </button>
           </div>
 
-          <div className="text-wine-900 flex min-h-[260px] flex-col items-center justify-center rounded-[30px] bg-[#f4e7eb] p-8 text-center sm:min-h-[350px] sm:rounded-[40px]">
+          <div className="text-wine-900 bg-wine-mist flex min-h-[260px] flex-col items-center justify-center rounded-[30px] p-8 text-center sm:min-h-[350px] sm:rounded-[40px]">
             <p className="font-display text-[clamp(28px,7vw,40px)] leading-[1.08] font-extrabold lg:text-[clamp(34px,4vw,55px)]">
               Seu comércio
               <br />

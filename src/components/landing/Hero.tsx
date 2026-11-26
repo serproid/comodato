@@ -28,6 +28,7 @@ export function Hero() {
           </h1>
 
           <p className="mt-5 max-w-[490px] text-[15px] leading-relaxed text-[#60646b] sm:text-[17px]">
+            {' '}
             Conheça opções de equipamentos para exposição e refrigeração de bebidas Coca-Cola.
             Solicite uma avaliação comercial para seu estabelecimento.
           </p>
@@ -55,11 +56,12 @@ export function Hero() {
         <div className="relative">
           <div className="bg-blush rounded-[23px] p-2.5 shadow-[0_20px_60px_rgba(110,11,23,0.12)] sm:rounded-[35px] sm:p-4">
             <Media
-              slug="hero-equipamento"
+              slug="equip-1"
               alt="Geladeira expositora com identidade visual Coca-Cola"
               priority
-              hint="Recomendado 1200×900 px"
-              className="aspect-[4/3] rounded-[18px] sm:rounded-[26px] lg:h-[410px]"
+              fit="contain"
+              hint="425×578 px (original)"
+              className="bg-blush aspect-[4/3] rounded-[18px] sm:rounded-[26px] lg:h-[410px]"
             />
           </div>
 

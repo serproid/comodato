@@ -1,5 +1,5 @@
+import { AudienceStrip } from '@/components/landing/AudienceStrip'
 import { BeveragePortfolio } from '@/components/landing/BeveragePortfolio'
-import { BenefitsStrip } from '@/components/landing/BenefitsStrip'
 import { EquipmentCatalog } from '@/components/landing/EquipmentCatalog'
 import { FinalCta } from '@/components/landing/FinalCta'
 import { HelpCenter } from '@/components/landing/HelpCenter'
@@ -19,7 +19,7 @@ export function LandingPage() {
         <SiteHeader />
         <main>
           <Hero />
-          <BenefitsStrip />
+          <AudienceStrip />
           <EquipmentCatalog />
           <StepsSection />
           <HelpCenter />

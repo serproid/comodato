@@ -31,7 +31,7 @@ export function Logo({ to = '/', tone = 'dark', className }: LogoProps) {
     >
       <span
         className={cn(
-          'font-serif text-[29px] font-bold tracking-[-0.06em] italic sm:text-[33px] lg:text-[36px]',
+          'font-serif text-[29px] font-bold tracking-[-0.075em] italic sm:text-[33px] lg:text-[37px]',
           tone === 'light' ? 'text-white' : 'text-brand-600',
         )}
       >
@@ -39,7 +39,7 @@ export function Logo({ to = '/', tone = 'dark', className }: LogoProps) {
       </span>
       <span
         className={cn(
-          'mt-1.5 text-[7px] font-bold tracking-[0.2em] uppercase sm:text-[8px]',
+          'mt-1.5 text-[8px] font-bold tracking-[0.2em] uppercase sm:text-[9px]',
           tone === 'light' ? 'text-white/85' : 'text-wine-900',
         )}
       >

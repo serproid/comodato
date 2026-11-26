@@ -6,14 +6,15 @@
   --font-sans: 'DM Sans Variable', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-display: 'Outfit Variable', 'Outfit', ui-sans-serif, system-ui, sans-serif;
 
+  /* Paleta oficial */
   --color-brand-50: #fef3f2;
   --color-brand-100: #fde2e0;
   --color-brand-200: #fbc9c5;
   --color-brand-300: #f7a49e;
   --color-brand-400: #f07066;
   --color-brand-500: #ea3b30;
-  --color-brand-600: #e5231a;
-  --color-brand-700: #c91f19;
+  --color-brand-600: #e5231a; /* --red (principal) */
+  --color-brand-700: #c91f19; /* menu mobile / hover */
   --color-brand-800: #a51b16;
   --color-brand-900: #7f1713;
   --color-brand-950: #4a0c09;
@@ -27,14 +28,19 @@
   --color-wine-600: #b52a55;
   --color-wine-700: #971f46;
   --color-wine-800: #7d1d3e;
-  --color-wine-900: #681a34;
+  --color-wine-900: #681a34; /* --wine (secundária) */
   --color-wine-950: #3d0d1d;
 
-  --color-ink: #17191d;
-  --color-muted: #687079;
-  --color-light: #f5f5f6;
-  --color-blush: #f9e9e7;
+  --color-ink: #17191d; /* texto */
+  --color-muted: #687079; /* texto 2 */
+  --color-light: #f5f5f6; /* fundo */
+  --color-blush: #f9e9e7; /* rosa claro */
+  --color-wine-mist: #f4e7eb; /* rosa vinho */
+  --color-wine-border: #7b2344; /* vinho claro / borda */
   --color-cream: #fff3f1;
+  --color-focus: #ffb03a; /* âmbar (foco) */
+  --color-info-50: #e3f0ff; /* azul info (fundo) */
+  --color-info-700: #21496b; /* azul info (texto) */
 }
 
 @layer base {
@@ -60,7 +66,7 @@
   }
 
   :focus-visible {
-    outline: 3px solid #ffb03a;
+    outline: 3px solid var(--color-focus);
     outline-offset: 3px;
   }
 

@@ -39,9 +39,18 @@ App em `http://localhost:5173`.
 
 ## Landing page
 
-Seções na ordem da referência: hero, faixa de benefícios, catálogo (9 equipamentos), como funciona,
-central de atendimento, portfólio de bebidas, mais visibilidade, atendimento comercial, CTA final +
-banner e rodapé.
+Âncoras seguem a referência: `#inicio`, `#equipamentos`, `#como`, `#atendimento`, `#conheca` e
+`#rodape`.
+
+1. Header vermelho fixo + hero com imagem, selo e faixa de públicos
+2. Catálogo comercial (9 equipamentos)
+3. Como funciona (3 passos)
+4. Central de atendimento (formulário, chat e WhatsApp)
+5. Portfólio de bebidas (4 categorias)
+6. “Mais visibilidade para suas bebidas”
+7. “Seu ponto de venda merece atenção”
+8. CTA final + banner “Transforme seu ponto de venda”
+9. Rodapé
 
 - Todos os CTAs abrem o **cadastro em 3 etapas** (`src/components/request/`), com validação de
   CNPJ/CEP/e-mail/telefone, seleção de equipamento e tela de sucesso com protocolo.
@@ -51,38 +60,50 @@ banner e rodapé.
   atalho para o cadastro e WhatsApp.
 - Contatos/WhatsApp ficam em `src/lib/config.ts`.
 
-## Mídias (importante)
+## Mídias
 
-Solte as imagens em **`src/assets/media/`** com o slug como nome do arquivo. O build detecta
-automaticamente (jpg, jpeg, png, webp, avif ou svg) e o placeholder correspondente é substituído sem
-alterar código. Enquanto o arquivo não existir, aparece um espaço reservado com o nome esperado.
+As imagens da referência já estão em **`src/assets/media/`** e são resolvidas automaticamente pelo
+slug (nome do arquivo sem extensão). Para trocar por uma versão oficial, substitua o arquivo mantendo
+o mesmo nome. Formatos aceitos: jpg, jpeg, png, webp, avif e svg.
 
-| Arquivo (slug)                | Onde aparece                         | Tamanho recomendado               |
-| ----------------------------- | ------------------------------------ | --------------------------------- |
-| `logo`                        | Header, rodapé, login e admin        | SVG/PNG com fundo transparente    |
-| `hero-equipamento`            | Hero                                 | 1200×900 px (4:3)                 |
-| `equip-1` … `equip-6`         | Catálogo (1 a 6)                     | 1200×900 px (4:3)                 |
-| `cooler-mini`                 | Catálogo — Cooler                    | 1000×750 px (PNG transparente ok) |
-| `post-mix`                    | Catálogo — Post-Mix                  | 1000×750 px (PNG transparente ok) |
-| `mesas-cadeiras`              | Catálogo — Mesas e cadeiras          | 1000×750 px (PNG transparente ok) |
-| `equip-3`                     | Catálogo + seção “Mais visibilidade” | 1200×900 px (4:3)                 |
-| `categoria-1` … `categoria-4` | Portfólio de bebidas                 | 1000×750 px (4:3)                 |
+| Arquivo                       | Onde aparece                         | Dimensões originais |
+| ----------------------------- | ------------------------------------ | ------------------- |
+| `equip-1.jpg`                 | Hero e catálogo (1 porta)            | 425×578             |
+| `equip-2.jpg` … `equip-6.jpg` | Catálogo                             | 425×578             |
+| `equip-3.jpg`                 | Catálogo + seção “Mais visibilidade” | 425×578             |
+| `cooler-mini.png`             | Catálogo — Cooler                    | 447×447             |
+| `post-mix.png`                | Catálogo — Post-Mix                  | 500×500             |
+| `mesas-cadeiras.png`          | Catálogo — Mesas e cadeiras          | 1304×1960           |
+| `categoria-1.png` … `4.png`   | Portfólio de bebidas                 | ~134×120            |
 
-Exemplo: `src/assets/media/hero-equipamento.jpg`.
+- O **logo é texto** (Georgia itálico + subtítulo), como no site original — não existe arquivo de
+  logo. O componente `Logo` aceita um arquivo opcional `logo.*` em `src/assets/media/` caso queiram
+  trocar por uma marca em imagem.
+- O favicon oficial está em `public/favicon.svg` (quadrado vinho, “S” branco e “+” vermelho).
+- `equip-7.jpg` existe no material original, mas não é usado pela página.
+- `mesas-cadeiras.png` é pesada (~2,8 MB); vale otimizar quando a mídia definitiva chegar.
 
-## Design
+## Identidade visual
 
-Tokens em `src/index.css` (bloco `@theme`):
+Paleta oficial em `src/index.css` (bloco `@theme`):
 
-- Vermelho: `--color-brand-600: #e5231a`
-- Vinho: `--color-wine-900: #681a34`
-- Preto: `--color-ink: #17191d`
-- Cinza texto: `--color-muted: #687079`
-- Fundo claro: `--color-light: #f5f5f6`
-- Títulos: Outfit · Texto: DM Sans
+| Token           | Hex                   | Uso                               |
+| --------------- | --------------------- | --------------------------------- |
+| `brand-600`     | `#E5231A`             | vermelho principal                |
+| `wine-900`      | `#681A34`             | vinho secundário                  |
+| `ink`           | `#17191D`             | texto principal                   |
+| `muted`         | `#687079`             | texto secundário                  |
+| `light`         | `#F5F5F6`             | fundo claro                       |
+| `brand-700`     | `#C91F19`             | menu mobile / hover               |
+| `wine-border`   | `#7B2344`             | borda dos cards do portfólio      |
+| `focus`         | `#FFB03A`             | contorno de foco (âmbar)          |
+| `info-50`/`700` | `#E3F0FF` / `#21496B` | caixa de informação do formulário |
+| `blush`         | `#F9E9E7`             | rosa claro (hero)                 |
+| `cream`         | `#FFF3F1`             | rosa do gradiente dos cards       |
+| `wine-mist`     | `#F4E7EB`             | rosa vinho (bloco “destaque”)     |
 
-Animações fiéis à referência: hover dos cards (elevação + sombra), scroll suave, transição dos
-passos do formulário e menu mobile. Há respeito a `prefers-reduced-motion`.
+Tipografia: **DM Sans** no corpo e **Outfit** nos títulos (letter-spacing `-0.035em`). H1 do hero em
+`clamp(42px, 5vw, 72px)`.
 
 ## Scripts
 
@@ -120,7 +141,8 @@ npm run deploy
 
 ## Pendências antes de produção
 
-- [ ] Aplicar as mídias oficiais (tabela acima)
+- [ ] Substituir as imagens ilustrativas pelas mídias oficiais, se houver
+- [ ] Otimizar `mesas-cadeiras.png`
 - [ ] Conectar o formulário ao endpoint real + Turnstile
 - [ ] Chat/atendimento real (hoje é demonstração local)
 - [ ] Autenticação real do painel e API de dados

@@ -42,7 +42,7 @@ export function FinalCta() {
             onClick={() => openRequest()}
             className={buttonStyles({ variant: 'white', size: 'lg', className: 'shrink-0' })}
           >
-            Quero ser parceiro Solar
+            Quero me cadastrar
             <ArrowUpRight className="size-4" />
           </button>
         </div>

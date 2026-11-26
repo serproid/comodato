@@ -2,6 +2,7 @@ export type Equipment = {
   slug: string
   name: string
   description: string
+  contain?: boolean
 }
 
 export const equipments: Equipment[] = [
@@ -39,6 +40,7 @@ export const equipments: Equipment[] = [
     slug: 'cooler-mini',
     name: 'Cooler',
     description: 'Opções para ações comerciais e eventos, conforme disponibilidade.',
+    contain: true,
   },
   {
     slug: 'post-mix',

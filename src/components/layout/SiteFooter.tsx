@@ -7,7 +7,7 @@ import { appConfig, whatsappUrl } from '@/lib/config'
 
 const navLinks = [
   { label: 'Equipamentos', href: '#equipamentos' },
-  { label: 'Portfólio', href: '#portfolio' },
+  { label: 'Portfólio', href: '#conheca' },
   { label: 'Como funciona', href: '#como' },
   { label: 'Atendimento', href: '#atendimento' },
 ]

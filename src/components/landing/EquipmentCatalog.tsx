@@ -2,6 +2,7 @@ import { useRequestModal } from '@/components/request/requestModalContext'
 import { Container } from '@/components/ui/Container'
 import { Media } from '@/components/ui/Media'
 import { equipments } from '@/content/equipments'
+import { cn } from '@/lib/cn'
 import { SectionHeading } from './SectionHeading'
 
 export function EquipmentCatalog() {
@@ -25,7 +26,9 @@ export function EquipmentCatalog() {
               <Media
                 slug={equipment.slug}
                 alt={`Imagem ilustrativa de ${equipment.name}`}
-                className="aspect-[4/3]"
+                fit={equipment.contain ? 'contain' : 'cover'}
+                imageClassName={equipment.contain ? 'p-6' : undefined}
+                className={cn('aspect-[3/4]', equipment.contain && 'bg-white')}
               />
 
               <div className="p-5 sm:p-6">

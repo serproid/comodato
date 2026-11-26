@@ -8,7 +8,7 @@ export function VisibilitySection() {
   const { openRequest } = useRequestModal()
 
   return (
-    <section id="sobre" className="bg-light py-14 sm:py-16 lg:py-[90px]">
+    <section className="bg-light py-14 sm:py-16 lg:py-[90px]">
       <Container>
         <div className="grid items-center gap-9 lg:grid-cols-2 lg:gap-[60px]">
           <div>
@@ -36,7 +36,8 @@ export function VisibilitySection() {
           <Media
             slug="equip-3"
             alt="Expositor refrigerado de três portas com identidade visual Coca-Cola"
-            className="aspect-[4/3] rounded-[24px] shadow-[0_20px_60px_rgba(110,11,23,0.1)] sm:rounded-[30px] lg:h-[390px]"
+            fit="contain"
+            className="bg-blush aspect-[4/3] rounded-[24px] shadow-[0_20px_60px_rgba(110,11,23,0.1)] sm:rounded-[30px] lg:h-[390px]"
           />
         </div>
       </Container>

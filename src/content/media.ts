@@ -1,23 +1,10 @@
 /**
- * Slots de mídia da landing.
+ * Resolve as mídias de `src/assets/media` pelo slug (nome do arquivo sem extensão).
  *
- * Solte os arquivos em `src/assets/media/` usando o slug como nome do arquivo
- * (jpg, jpeg, png, webp, avif ou svg). Ex.: `hero-equipamento.jpg`.
- * O componente `Media` detecta o arquivo automaticamente; enquanto ele não
- * existir, é exibido um placeholder com o nome esperado.
+ * As imagens da referência já estão incluídas. Para trocar por uma versão
+ * oficial, substitua o arquivo mantendo o mesmo slug (ex.: `equip-1.jpg`).
+ * Formatos aceitos: jpg, jpeg, png, webp, avif e svg.
  */
-export const mediaSlots = {
-  logo: { slug: 'logo', recommended: 'SVG ou PNG com fundo transparente' },
-  hero: { slug: 'hero-equipamento', recommended: '1200×900 px (4:3)' },
-  about: { slug: 'equip-3', recommended: '1200×900 px (4:3)' },
-  categories: {
-    1: { slug: 'categoria-1', recommended: '1000×750 px (4:3)' },
-    2: { slug: 'categoria-2', recommended: '1000×750 px (4:3)' },
-    3: { slug: 'categoria-3', recommended: '1000×750 px (4:3)' },
-    4: { slug: 'categoria-4', recommended: '1000×750 px (4:3)' },
-  },
-} as const
-
 const files = import.meta.glob('../assets/media/*.{jpg,jpeg,png,webp,avif,svg}', {
   eager: true,
   query: '?url',
