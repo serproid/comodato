@@ -77,12 +77,12 @@ export function ClientsPage() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Buscar por nome, e-mail ou documento"
-              className="focus:border-brand-500 focus:ring-brand-500/15 h-10 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-4 focus:outline-none"
+              className="focus:border-brand-500 focus:ring-brand-500/15 h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-9 text-base text-slate-900 placeholder:text-slate-400 focus:ring-4 focus:outline-none sm:text-sm"
             />
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="nice-scroll overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead className="bg-slate-50 text-xs font-medium tracking-wide text-slate-500 uppercase">
               <tr>

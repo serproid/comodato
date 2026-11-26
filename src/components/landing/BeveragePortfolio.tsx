@@ -29,22 +29,22 @@ export function BeveragePortfolio() {
                 fit="contain"
                 className="h-[140px] rounded-xl bg-white sm:h-[260px]"
               />
-              <h3 className="text-wine-900 mt-3 text-[17px] font-semibold sm:mt-5 sm:text-[25px]">
+              <h3 className="text-wine-900 mt-3 text-[18px] font-semibold sm:mt-5 sm:text-[25px]">
                 {category.name}
               </h3>
-              <p className="mt-1.5 flex-1 text-[11px] leading-relaxed text-[#65616b] sm:mt-2 sm:text-sm">
+              <p className="mt-1.5 flex-1 text-[12px] leading-relaxed text-[#65616b] sm:mt-2 sm:text-sm">
                 {category.description}
               </p>
               <button
                 type="button"
                 onClick={() => openRequest()}
                 className={buttonStyles({
-                  size: 'sm',
                   className:
-                    'mt-3 w-full px-2 text-[10px] sm:mt-4 sm:h-[46px] sm:w-fit sm:px-5 sm:text-sm',
+                    'mt-3 h-11 w-full px-2 text-xs sm:mt-4 sm:h-[46px] sm:w-fit sm:px-5 sm:text-sm',
                 })}
               >
-                Consultar disponibilidade
+                <span className="sm:hidden">Consultar</span>
+                <span className="hidden sm:inline">Consultar disponibilidade</span>
               </button>
             </article>
           ))}

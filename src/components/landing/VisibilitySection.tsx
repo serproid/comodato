@@ -37,7 +37,7 @@ export function VisibilitySection() {
             slug="equip-3"
             alt="Expositor refrigerado de três portas com identidade visual Coca-Cola"
             fit="contain"
-            className="bg-blush aspect-[4/3] rounded-[24px] shadow-[0_20px_60px_rgba(110,11,23,0.1)] sm:rounded-[30px] lg:h-[390px]"
+            className="bg-blush aspect-[4/5] rounded-[24px] shadow-[0_20px_60px_rgba(110,11,23,0.1)] sm:aspect-[4/3] sm:rounded-[30px] lg:h-[390px]"
           />
         </div>
       </Container>

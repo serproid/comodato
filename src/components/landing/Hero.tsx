@@ -61,7 +61,7 @@ export function Hero() {
               priority
               fit="contain"
               hint="425×578 px (original)"
-              className="bg-blush aspect-[4/3] rounded-[18px] sm:rounded-[26px] lg:h-[410px]"
+              className="bg-blush aspect-[4/5] rounded-[18px] sm:aspect-[4/3] sm:rounded-[26px] lg:h-[410px]"
             />
           </div>
 

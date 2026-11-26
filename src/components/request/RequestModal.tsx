@@ -103,7 +103,7 @@ function validCnpj(value: string) {
 }
 
 const inputClass =
-  'h-[47px] w-full rounded-[10px] border border-slate-300 bg-white px-3.5 text-sm text-ink placeholder:text-slate-400 focus:border-brand-600 focus:ring-4 focus:ring-brand-600/15 focus:outline-none'
+  'h-[47px] w-full rounded-[10px] border border-slate-300 bg-white px-3.5 text-base text-ink placeholder:text-slate-400 focus:border-brand-600 focus:ring-4 focus:ring-brand-600/15 focus:outline-none sm:text-sm'
 
 const selectClass = cn(inputClass, 'appearance-none')
 
@@ -113,16 +113,41 @@ type CnpjLookupState =
   | { status: 'success'; company: CnpjCompany }
   | { status: 'error'; message: string }
 
+type FieldErrors = Partial<Record<keyof EquipmentRequest, string>>
+
 function TextField({
   label,
   hint,
+  error,
+  className,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode }) {
+}: InputHTMLAttributes<HTMLInputElement> & {
+  label: string
+  hint?: ReactNode
+  error?: string
+}) {
   return (
-    <label className="text-ink flex flex-col gap-1.5 text-[13px] font-bold">
+    <label
+      className={cn(
+        'flex flex-col gap-1.5 text-[13px] font-bold',
+        error ? 'text-red-700' : 'text-ink',
+      )}
+    >
       {label}
-      <input className={inputClass} {...props} />
-      {hint ? <span className="text-muted text-[11px] font-normal">{hint}</span> : null}
+      <input
+        {...props}
+        aria-invalid={error ? true : undefined}
+        className={cn(
+          inputClass,
+          error && 'border-red-400 bg-red-50/40 focus:border-red-500 focus:ring-red-500/15',
+          className,
+        )}
+      />
+      {error ? (
+        <span className="text-[11px] font-semibold text-red-600">{error}</span>
+      ) : hint ? (
+        <span className="text-muted text-[11px] font-normal">{hint}</span>
+      ) : null}
     </label>
   )
 }
@@ -133,20 +158,31 @@ function SelectField({
   onChange,
   options,
   placeholder,
+  error,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   options: readonly string[]
   placeholder: string
+  error?: string
 }) {
   return (
-    <label className="text-ink flex flex-col gap-1.5 text-[13px] font-bold">
+    <label
+      className={cn(
+        'flex flex-col gap-1.5 text-[13px] font-bold',
+        error ? 'text-red-700' : 'text-ink',
+      )}
+    >
       {label}
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className={selectClass}
+        aria-invalid={error ? true : undefined}
+        className={cn(
+          selectClass,
+          error && 'border-red-400 bg-red-50/40 focus:border-red-500 focus:ring-red-500/15',
+        )}
       >
         <option value="">{placeholder}</option>
         {options.map((option) => (
@@ -155,6 +191,7 @@ function SelectField({
           </option>
         ))}
       </select>
+      {error ? <span className="text-[11px] font-semibold text-red-600">{error}</span> : null}
     </label>
   )
 }
@@ -172,6 +209,7 @@ export function RequestModal({
     equipment: initialEquipment ?? '',
   }))
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState<{ protocol: string; existing: boolean } | null>(null)
   const [cnpjLookup, setCnpjLookup] = useState<CnpjLookupState>({ status: 'idle' })
@@ -230,8 +268,26 @@ export function RequestModal({
     }
   }, [result])
 
+  function clearFieldErrors(keys: (keyof EquipmentRequest)[]) {
+    setFieldErrors((current) => {
+      let changed = false
+      const next = { ...current }
+
+      for (const key of keys) {
+        if (next[key]) {
+          delete next[key]
+          changed = true
+        }
+      }
+
+      return changed ? next : current
+    })
+  }
+
   const update = <Key extends keyof EquipmentRequest>(key: Key, value: EquipmentRequest[Key]) => {
     setForm((current) => ({ ...current, [key]: value }))
+    clearFieldErrors([key])
+    if (error) setError('')
   }
 
   const toggleHour = (hour: string) => {
@@ -241,6 +297,8 @@ export function RequestModal({
         ? current.hours.filter((item) => item !== hour)
         : [...current.hours, hour],
     }))
+    clearFieldErrors(['hours'])
+    if (error) setError('')
   }
 
   async function runCnpjLookup(normalized: string) {
@@ -269,6 +327,19 @@ export function RequestModal({
         email: company.email || current.email,
         phone: company.phone ? maskPhone(company.phone) : current.phone,
       }))
+
+      const filledKeys: (keyof EquipmentRequest)[] = []
+      if (company.nomeFantasia || company.razaoSocial) filledKeys.push('business')
+      if (company.cep) filledKeys.push('cep')
+      if (company.street) filledKeys.push('street')
+      if (company.number) filledKeys.push('number')
+      if (company.complement) filledKeys.push('complement')
+      if (company.district) filledKeys.push('district')
+      if (company.city) filledKeys.push('city')
+      if (company.uf) filledKeys.push('uf')
+      if (company.email) filledKeys.push('email')
+      if (company.phone) filledKeys.push('phone')
+      clearFieldErrors(filledKeys)
 
       setCnpjLookup({ status: 'success', company })
     } catch (lookupError) {
@@ -335,50 +406,66 @@ export function RequestModal({
   }
 
   function validate(currentStep: number) {
+    const errors: FieldErrors = {}
+
     if (currentStep === 1) {
-      if (!validCnpj(form.cnpj)) return 'Informe um CNPJ com dígitos verificadores válidos.'
-      if (digits(form.cep).length !== 8) return 'Informe um CEP de 8 dígitos.'
-      if (!form.business.trim()) return 'Informe o nome do estabelecimento.'
+      if (!validCnpj(form.cnpj)) errors.cnpj = 'Informe um CNPJ válido com 14 dígitos.'
+      if (digits(form.cep).length !== 8) errors.cep = 'Informe um CEP com 8 dígitos.'
+      if (!form.business.trim()) errors.business = 'Informe o nome do estabelecimento.'
     }
 
     if (currentStep === 2) {
-      const required = [
-        form.street,
-        form.number,
-        form.district,
-        form.city,
-        form.uf,
-        form.email,
-        form.phone,
-        form.operation,
-      ]
-      if (required.some((value) => !value.trim())) {
-        return 'Preencha os campos obrigatórios do estabelecimento.'
+      if (!form.street.trim()) errors.street = 'Informe a rua/avenida.'
+      if (!form.number.trim()) errors.number = 'Informe o número.'
+      if (!form.district.trim()) errors.district = 'Informe o bairro.'
+      if (!form.city.trim()) errors.city = 'Informe a cidade.'
+      if (!form.uf.trim()) errors.uf = 'Informe o estado (UF).'
+      else if (form.uf.trim().length !== 2) errors.uf = 'Use a sigla com 2 letras.'
+      if (!form.email.trim()) errors.email = 'Informe o e-mail.'
+      else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) {
+        errors.email = 'Informe um e-mail válido.'
       }
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) return 'Informe um e-mail válido.'
-      if (digits(form.phone).length < 10) return 'Informe um telefone válido com DDD.'
+      if (!form.phone.trim()) errors.phone = 'Informe o celular/WhatsApp.'
+      else if (digits(form.phone).length < 10) errors.phone = 'Informe um telefone com DDD.'
+      if (!form.operation) errors.operation = 'Selecione uma opção.'
     }
 
     if (currentStep === 3) {
-      if (!form.revenue || !form.restriction || !form.equipment || form.hours.length === 0) {
-        return 'Preencha faturamento, horários, restrição e equipamento.'
-      }
-      if (!form.consent) return 'É necessário autorizar o contato sobre a solicitação.'
+      if (!form.revenue) errors.revenue = 'Selecione a faixa de faturamento.'
+      if (form.hours.length === 0) errors.hours = 'Selecione pelo menos um horário.'
+      if (!form.restriction) errors.restriction = 'Selecione uma opção.'
+      if (!form.equipment) errors.equipment = 'Selecione o equipamento de interesse.'
+      if (!form.consent) errors.consent = 'Marque o consentimento para continuar.'
     }
 
-    return ''
+    const hasErrors = Object.keys(errors).length > 0
+
+    return {
+      errors,
+      message: hasErrors ? 'Preencha os campos destacados em vermelho para continuar.' : '',
+    }
   }
 
   async function handleNext() {
     if (sending) return
 
-    const message = validate(step)
+    const { errors, message } = validate(step)
+    setFieldErrors(errors)
+
     if (message) {
       setError(message)
+
+      window.setTimeout(() => {
+        scrollRef.current
+          ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+          ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      }, 50)
+
       return
     }
 
     setError('')
+    setFieldErrors({})
 
     if (step < 3) {
       setStep((current) => current + 1)
@@ -429,7 +516,10 @@ export function RequestModal({
     >
       <div
         ref={scrollRef}
-        className="max-h-[96dvh] w-full max-w-[850px] overflow-y-auto rounded-t-[22px] bg-white shadow-[0_20px_90px_rgba(0,0,0,0.32)] sm:rounded-3xl"
+        className={cn(
+          'nice-scroll max-h-[96dvh] w-full max-w-[850px] overflow-y-auto rounded-t-[22px] shadow-[0_20px_90px_rgba(0,0,0,0.32)] sm:rounded-3xl',
+          result ? 'bg-emerald-600' : 'bg-white',
+        )}
       >
         {result ? (
           <div className="relative flex flex-col items-center bg-emerald-600 px-6 py-14 text-center text-white sm:py-16">
@@ -437,7 +527,7 @@ export function RequestModal({
               type="button"
               onClick={onClose}
               aria-label="Fechar"
-              className="absolute top-4 right-4 flex size-9 items-center justify-center rounded-full bg-white/15 transition-colors hover:bg-white/25"
+              className="absolute top-4 right-4 flex size-11 items-center justify-center rounded-full bg-white/15 transition-colors hover:bg-white/25 sm:size-9"
             >
               <X className="size-5" />
             </button>
@@ -527,7 +617,7 @@ export function RequestModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Fechar cadastro"
-                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/20 transition-colors hover:bg-white/30"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/20 transition-colors hover:bg-white/30 sm:size-9"
               >
                 <X className="size-5" />
               </button>
@@ -612,6 +702,7 @@ export function RequestModal({
                           autoComplete="off"
                           placeholder="00.000.000/0000-00"
                           value={form.cnpj}
+                          error={fieldErrors.cnpj}
                           onChange={(event) => handleCnpjChange(event.target.value)}
                           onBlur={handleCnpjBlur}
                         />
@@ -620,6 +711,7 @@ export function RequestModal({
                           inputMode="numeric"
                           placeholder="00000-000"
                           value={form.cep}
+                          error={fieldErrors.cep}
                           onChange={(event) => update('cep', maskCep(event.target.value))}
                         />
                         <div className="sm:col-span-2">
@@ -627,6 +719,7 @@ export function RequestModal({
                             label="Nome do estabelecimento"
                             placeholder="Nome fantasia"
                             value={form.business}
+                            error={fieldErrors.business}
                             onChange={(event) => update('business', event.target.value)}
                           />
                         </div>
@@ -729,12 +822,14 @@ export function RequestModal({
                           <TextField
                             label="Rua / Avenida"
                             value={form.street}
+                            error={fieldErrors.street}
                             onChange={(event) => update('street', event.target.value)}
                           />
                         </div>
                         <TextField
                           label="Número"
                           value={form.number}
+                          error={fieldErrors.number}
                           onChange={(event) => update('number', event.target.value)}
                         />
                         <TextField
@@ -745,23 +840,27 @@ export function RequestModal({
                         <TextField
                           label="Bairro"
                           value={form.district}
+                          error={fieldErrors.district}
                           onChange={(event) => update('district', event.target.value)}
                         />
                         <TextField
                           label="Cidade"
                           value={form.city}
+                          error={fieldErrors.city}
                           onChange={(event) => update('city', event.target.value)}
                         />
                         <TextField
                           label="Estado (UF)"
                           maxLength={2}
                           value={form.uf}
+                          error={fieldErrors.uf}
                           onChange={(event) => update('uf', event.target.value.toUpperCase())}
                         />
                         <TextField
                           label="E-mail"
                           type="email"
                           value={form.email}
+                          error={fieldErrors.email}
                           onChange={(event) => update('email', event.target.value)}
                         />
                         <TextField
@@ -769,6 +868,7 @@ export function RequestModal({
                           inputMode="tel"
                           placeholder="(00) 00000-0000"
                           value={form.phone}
+                          error={fieldErrors.phone}
                           onChange={(event) => update('phone', maskPhone(event.target.value))}
                         />
                         <div className="sm:col-span-2">
@@ -778,6 +878,7 @@ export function RequestModal({
                             onChange={(value) => update('operation', value)}
                             options={operationTypes}
                             placeholder="Selecione"
+                            error={fieldErrors.operation}
                           />
                         </div>
                       </div>
@@ -794,21 +895,34 @@ export function RequestModal({
                             onChange={(value) => update('revenue', value)}
                             options={revenueRanges}
                             placeholder="Selecione a faixa"
+                            error={fieldErrors.revenue}
                           />
                         </div>
 
                         <div className="sm:col-span-2">
-                          <p className="text-ink mb-1.5 text-[13px] font-bold">
+                          <p
+                            className={cn(
+                              'mb-1.5 text-[13px] font-bold',
+                              fieldErrors.hours ? 'text-red-700' : 'text-ink',
+                            )}
+                          >
                             Horário(s) de funcionamento
                           </p>
-                          <div className="flex flex-wrap gap-2">
+                          <div
+                            role="group"
+                            aria-invalid={fieldErrors.hours ? true : undefined}
+                            className={cn(
+                              'flex flex-wrap gap-2 rounded-[10px]',
+                              fieldErrors.hours && 'ring-2 ring-red-300 ring-offset-2',
+                            )}
+                          >
                             {openingHours.map((hour) => {
                               const checked = form.hours.includes(hour)
                               return (
                                 <label
                                   key={hour}
                                   className={cn(
-                                    'flex cursor-pointer items-center gap-2 rounded-[10px] border px-3.5 py-2.5 text-[13px] transition-colors',
+                                    'flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] border px-3.5 py-2.5 text-[13px] transition-colors',
                                     checked
                                       ? 'border-brand-600 bg-brand-50 text-brand-700'
                                       : 'text-ink border-slate-300 hover:bg-slate-50',
@@ -825,6 +939,11 @@ export function RequestModal({
                               )
                             })}
                           </div>
+                          {fieldErrors.hours ? (
+                            <p className="mt-1.5 text-[11px] font-semibold text-red-600">
+                              {fieldErrors.hours}
+                            </p>
+                          ) : null}
                         </div>
 
                         <div className="sm:col-span-2">
@@ -834,6 +953,7 @@ export function RequestModal({
                             onChange={(value) => update('restriction', value)}
                             options={['Sim', 'Não']}
                             placeholder="Selecione"
+                            error={fieldErrors.restriction}
                           />
                         </div>
                         <div className="sm:col-span-2">
@@ -843,6 +963,7 @@ export function RequestModal({
                             onChange={(value) => update('equipment', value)}
                             options={equipments.map((equipment) => equipment.name)}
                             placeholder="Selecione"
+                            error={fieldErrors.equipment}
                           />
                         </div>
                         <div className="sm:col-span-2">
@@ -854,15 +975,28 @@ export function RequestModal({
                           />
                         </div>
 
-                        <label className="text-muted flex items-start gap-2.5 text-[13px] leading-relaxed sm:col-span-2">
+                        <label
+                          className={cn(
+                            'flex items-start gap-2.5 text-[13px] leading-relaxed sm:col-span-2',
+                            fieldErrors.consent ? 'font-semibold text-red-700' : 'text-muted',
+                          )}
+                        >
                           <input
                             type="checkbox"
                             checked={form.consent}
                             onChange={(event) => update('consent', event.target.checked)}
+                            aria-invalid={fieldErrors.consent ? true : undefined}
                             className="accent-brand-600 mt-0.5"
                           />
-                          Autorizo o uso dos dados informados para contato sobre esta solicitação
-                          comercial.
+                          <span>
+                            Autorizo o uso dos dados informados para contato sobre esta solicitação
+                            comercial.
+                            {fieldErrors.consent ? (
+                              <span className="mt-1 block text-[11px] font-semibold text-red-600">
+                                {fieldErrors.consent}
+                              </span>
+                            ) : null}
+                          </span>
                         </label>
                       </div>
 
@@ -874,13 +1008,22 @@ export function RequestModal({
                   ) : null}
 
                   {error ? (
-                    <p className="text-brand-700 mt-4 text-[13px] font-bold">{error}</p>
+                    <div
+                      role="alert"
+                      className="mt-4 rounded-[10px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-semibold text-red-700"
+                    >
+                      {error}
+                    </div>
                   ) : null}
 
                   <div className="mt-6 flex items-center justify-between gap-3">
                     <button
                       type="button"
-                      onClick={() => setStep((current) => Math.max(1, current - 1))}
+                      onClick={() => {
+                        setStep((current) => Math.max(1, current - 1))
+                        setError('')
+                        setFieldErrors({})
+                      }}
                       className={cn(
                         'text-ink h-[46px] rounded-full border border-slate-300 bg-white px-5 text-sm font-bold transition-colors hover:bg-slate-50',
                         step === 1 && 'invisible',

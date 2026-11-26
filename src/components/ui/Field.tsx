@@ -18,7 +18,7 @@ export function Field({ label, hint, id, className, ...props }: FieldProps) {
       <input
         id={fieldId}
         className={cn(
-          'h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400',
+          'h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 sm:text-sm',
           'focus:border-brand-500 focus:ring-brand-500/15 focus:ring-4 focus:outline-none',
           className,
         )}

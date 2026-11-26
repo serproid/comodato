@@ -33,7 +33,11 @@ export function SiteFooter() {
               aria-label="Navegação do rodapé"
             >
               {navLinks.map((link) => (
-                <a key={link.href} href={link.href} className="w-fit hover:text-white">
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className="flex min-h-11 w-fit items-center hover:text-white"
+                >
                   {link.label}
                 </a>
               ))}

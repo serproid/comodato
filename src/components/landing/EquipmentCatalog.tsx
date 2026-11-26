@@ -41,7 +41,7 @@ export function EquipmentCatalog() {
                 <button
                   type="button"
                   onClick={() => openRequest(equipment.name)}
-                  className="text-brand-600 hover:text-brand-700 mt-2 py-2 text-sm font-black transition-colors"
+                  className="text-brand-600 hover:text-brand-700 mt-2 inline-flex min-h-11 items-center py-2 text-sm font-black transition-colors"
                 >
                   Consultar disponibilidade →
                 </button>

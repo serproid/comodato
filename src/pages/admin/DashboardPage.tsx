@@ -142,7 +142,7 @@ export function DashboardPage() {
             </button>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="nice-scroll overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs font-medium tracking-wide text-slate-500 uppercase">
                 <tr>

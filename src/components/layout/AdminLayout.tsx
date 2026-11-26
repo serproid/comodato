@@ -74,7 +74,7 @@ export function AdminLayout() {
           <Logo to="/admin" />
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4">
+        <div className="nice-scroll flex-1 overflow-y-auto p-4">
           <p className="px-3 pb-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">
             Operação
           </p>
@@ -115,14 +115,14 @@ export function AdminLayout() {
             <div className="flex items-center gap-2">
               <a
                 href="/"
-                className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                className="inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               >
                 Ver site
               </a>
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 lg:hidden"
+                className="rounded-lg p-2.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 lg:hidden"
                 aria-label="Sair"
               >
                 <LogOut className="size-5" />
@@ -130,7 +130,7 @@ export function AdminLayout() {
             </div>
           </div>
 
-          <nav className="flex gap-1 overflow-x-auto border-t border-slate-100 px-3 py-2 lg:hidden">
+          <nav className="nice-scroll flex gap-1 overflow-x-auto border-t border-slate-100 px-3 py-2 lg:hidden">
             {navItems.map((item) => (
               <NavLink
                 key={item.to}
@@ -138,7 +138,7 @@ export function AdminLayout() {
                 end={item.end}
                 className={({ isActive }) =>
                   cn(
-                    'rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap',
+                    'flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap',
                     isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100',
                   )
                 }

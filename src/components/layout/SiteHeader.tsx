@@ -38,11 +38,12 @@ export function SiteHeader() {
             onClick={() => openRequest()}
             className={buttonStyles({
               variant: 'wine',
-              size: 'md',
-              className: 'hidden min-[420px]:inline-flex',
+              className:
+                'hidden h-11 px-3.5 text-xs min-[360px]:inline-flex sm:h-[46px] sm:px-[23px] sm:text-sm',
             })}
           >
-            Quero me cadastrar agora
+            <span className="sm:hidden">Cadastrar</span>
+            <span className="hidden sm:inline">Quero me cadastrar agora</span>
           </button>
 
           <button

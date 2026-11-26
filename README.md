@@ -173,6 +173,9 @@ Paleta oficial em `src/index.css` (bloco `@theme`):
 Tipografia: **DM Sans** no corpo e **Outfit** nos títulos (letter-spacing `-0.035em`). H1 do hero em
 `clamp(42px, 5vw, 72px)`.
 
+Layout **mobile-first**: breakpoints em `min-width`, alvos de toque de pelo menos 44px e inputs com
+16px no mobile (evita o zoom automático do iOS). O modal tem scrollbar fina no padrão do design.
+
 ## Scripts
 
 | Script                 | O que faz                                      |
