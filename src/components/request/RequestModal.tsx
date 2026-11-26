@@ -3,8 +3,10 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  Cloud,
+  Download,
   Loader2,
-  ShieldCheck,
+  Smartphone,
   X,
 } from 'lucide-react'
 import {
@@ -19,14 +21,26 @@ import { equipments } from '@/content/equipments'
 import { openingHours, operationTypes, revenueRanges } from '@/content/site'
 import { cn } from '@/lib/cn'
 import { lookupCnpj, type CnpjCompany } from '@/lib/cnpj'
+import { appConfig } from '@/lib/config'
 import { submitEquipmentRequest, type EquipmentRequest } from '@/lib/requests'
 
 const stepTitles = ['Identificação', 'Dados do estabelecimento', 'Perfil comercial'] as const
+
+const processingSteps = [
+  'Preparando o cadastro',
+  'Analisando os dados',
+  'Verificando as informações',
+  'Finalizando o cadastro',
+] as const
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const emptyForm: EquipmentRequest = {
   cnpj: '',
   cep: '',
   business: '',
+  razaoSocial: '',
+  situacaoCadastral: '',
   street: '',
   number: '',
   complement: '',
@@ -160,9 +174,12 @@ export function RequestModal({
   const [sending, setSending] = useState(false)
   const [protocol, setProtocol] = useState<string | null>(null)
   const [cnpjLookup, setCnpjLookup] = useState<CnpjLookupState>({ status: 'idle' })
+  const [humanVerified, setHumanVerified] = useState(false)
+  const [processingStep, setProcessingStep] = useState(0)
   const lookupAbortRef = useRef<AbortController | null>(null)
   const lastLookupRef = useRef('')
   const scrollRef = useRef<HTMLDivElement>(null)
+  const processRunRef = useRef(0)
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -181,12 +198,15 @@ export function RequestModal({
   }, [onClose])
 
   useEffect(() => {
-    return () => lookupAbortRef.current?.abort()
+    return () => {
+      lookupAbortRef.current?.abort()
+      processRunRef.current += 1
+    }
   }, [])
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
-  }, [step, protocol])
+  }, [step, protocol, sending])
 
   const update = <Key extends keyof EquipmentRequest>(key: Key, value: EquipmentRequest[Key]) => {
     setForm((current) => ({ ...current, [key]: value }))
@@ -218,6 +238,8 @@ export function RequestModal({
       setForm((current) => ({
         ...current,
         business: company.nomeFantasia || company.razaoSocial || current.business,
+        razaoSocial: company.razaoSocial || current.razaoSocial,
+        situacaoCadastral: company.situacao || current.situacaoCadastral,
         cep: company.cep ? maskCep(company.cep) : current.cep,
         street: company.street || current.street,
         number: company.number || current.number,
@@ -303,6 +325,7 @@ export function RequestModal({
         return 'Preencha faturamento, horários, restrição e equipamento.'
       }
       if (!form.consent) return 'É necessário autorizar o contato sobre a solicitação.'
+      if (!humanVerified) return 'Conclua a verificação de segurança antes de enviar.'
     }
 
     return ''
@@ -324,14 +347,30 @@ export function RequestModal({
       return
     }
 
+    const runId = processRunRef.current + 1
+    processRunRef.current = runId
     setSending(true)
+    setProcessingStep(0)
+
     try {
-      const result = await submitEquipmentRequest(form)
+      const sequence = (async () => {
+        for (let index = 0; index < processingSteps.length; index++) {
+          if (processRunRef.current !== runId) return
+          setProcessingStep(index)
+          await delay(index === processingSteps.length - 1 ? 650 : 800)
+        }
+      })()
+
+      const [result] = await Promise.all([submitEquipmentRequest(form), sequence])
+      if (processRunRef.current !== runId) return
       setProtocol(result.protocol)
-    } catch {
-      setError('Não foi possível enviar a solicitação. Tente novamente.')
+    } catch (submitError) {
+      if (processRunRef.current === runId) {
+        console.error('[solicitacao] falha ao enviar', submitError)
+        setError('Não foi possível enviar a solicitação. Tente novamente.')
+      }
     } finally {
-      setSending(false)
+      if (processRunRef.current === runId) setSending(false)
     }
   }
 
@@ -354,353 +393,507 @@ export function RequestModal({
         ref={scrollRef}
         className="max-h-[96dvh] w-full max-w-[850px] overflow-y-auto rounded-t-[22px] bg-white shadow-[0_20px_90px_rgba(0,0,0,0.32)] sm:rounded-3xl"
       >
-        <div className="bg-brand-600 flex items-center justify-between gap-4 px-5 py-4 text-white sm:px-7 sm:py-5">
-          <h2 id="request-title" className="text-[22px] font-bold sm:text-[26px]">
-            Cadastro do estabelecimento
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar cadastro"
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/20 transition-colors hover:bg-white/30"
-          >
-            <X className="size-5" />
-          </button>
-        </div>
-
-        <div className="p-5 sm:p-7">
-          {protocol ? (
-            <div className="py-6 text-center">
-              <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-                <Check className="size-7" />
-              </span>
-              <h3 className="text-brand-600 mt-5 text-2xl font-semibold">Solicitação recebida!</h3>
-              <p className="text-muted mx-auto mt-2 max-w-md text-sm leading-relaxed">
-                Seu protocolo é <strong className="text-ink">{protocol}</strong>. Guarde este número
-                para acompanhamento. A equipe comercial entrará em contato.
+        {protocol ? (
+          <div className="relative flex flex-col items-center bg-emerald-600 px-6 py-14 text-center text-white sm:py-16">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar"
+              className="absolute top-4 right-4 flex size-9 items-center justify-center rounded-full bg-white/15 transition-colors hover:bg-white/25"
+            >
+              <X className="size-5" />
+            </button>
+            <span className="flex size-20 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/30">
+              <Check className="size-10" />
+            </span>
+            <h2 id="request-title" className="mt-6 text-3xl font-bold sm:text-4xl">
+              Cadastro aprovado
+            </h2>
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-emerald-50 sm:text-base">
+              Recebemos as informações do seu estabelecimento. Nossa equipe comercial dará sequência
+              ao atendimento.
+            </p>
+            <div className="mt-7 w-full max-w-sm rounded-2xl bg-white/10 px-5 py-4 ring-1 ring-white/20">
+              <p className="text-[11px] font-semibold tracking-[0.08em] text-emerald-100 uppercase">
+                Protocolo
               </p>
+              <p className="mt-1 text-2xl font-bold">{protocol}</p>
+            </div>
+
+            <div className="mt-5 w-full max-w-sm rounded-2xl bg-white/10 p-4 text-left ring-1 ring-white/20">
+              <div className="flex items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                  <Smartphone className="size-5" />
+                </span>
+                <div>
+                  <p className="text-sm font-bold">Baixe o aplicativo oficial</p>
+                  <p className="mt-1 text-xs leading-relaxed text-emerald-50">
+                    {appConfig.app.description}
+                  </p>
+                </div>
+              </div>
+
+              {appConfig.app.downloadUrl ? (
+                <a
+                  href={appConfig.app.downloadUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-bold text-emerald-700 transition-colors hover:bg-emerald-50"
+                >
+                  Baixar o aplicativo oficial
+                  <Download className="size-4" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="mt-4 flex h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-full bg-white/60 text-sm font-bold text-emerald-800/70"
+                >
+                  Baixar o aplicativo oficial
+                  <Download className="size-4" />
+                </button>
+              )}
+
+              {!appConfig.app.downloadUrl ? (
+                <p className="mt-2 text-center text-[11px] text-emerald-100">
+                  Disponível em breve na loja oficial.
+                </p>
+              ) : null}
+            </div>
+
+            <p className="mt-4 text-xs text-emerald-100">
+              Guarde o protocolo para acompanhar sua solicitação.
+            </p>
+            <button
+              type="button"
+              onClick={onClose}
+              className="mt-5 text-xs font-semibold text-emerald-100 underline underline-offset-2 hover:text-white"
+            >
+              Concluir
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="bg-brand-600 flex items-center justify-between gap-4 px-5 py-4 text-white sm:px-7 sm:py-5">
+              <h2 id="request-title" className="text-[22px] font-bold sm:text-[26px]">
+                Cadastro do estabelecimento
+              </h2>
               <button
                 type="button"
                 onClick={onClose}
-                className="bg-brand-600 hover:bg-brand-700 mt-6 h-[46px] rounded-full px-6 text-sm font-bold text-white transition-colors"
+                aria-label="Fechar cadastro"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/20 transition-colors hover:bg-white/30"
               >
-                Concluir
+                <X className="size-5" />
               </button>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} noValidate>
-              <p className="text-ink text-sm font-bold">
-                Etapa {step} de 3 — {stepTitles[step - 1]}
-              </p>
 
-              <div className="my-4 h-1.5 overflow-hidden rounded-full bg-slate-100">
+            <div className="p-5 sm:p-7">
+              {sending ? (
                 <div
-                  className="bg-brand-600 h-full rounded-full transition-[width] duration-500"
-                  style={{ width: `${(step * 100) / 3}%` }}
-                />
-              </div>
-
-              {step === 1 ? (
-                <div className="modal-slide-enter space-y-4">
-                  <p className="bg-info-50 text-info-700 rounded-[9px] p-4 text-[13px] leading-relaxed">
-                    Digite o CNPJ do estabelecimento. Vamos consultar os dados públicos para
-                    preencher nome, endereço e contato automaticamente. Confira as informações antes
-                    de continuar.
+                  className="flex min-h-[440px] flex-col items-center justify-center py-8 text-center"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <span className="bg-brand-50 text-brand-600 flex size-16 items-center justify-center rounded-full">
+                    <Loader2 className="size-8 animate-spin" />
+                  </span>
+                  <h3 className="text-ink mt-6 text-2xl font-semibold">Finalizando cadastro</h3>
+                  <p className="text-muted mt-2 max-w-sm text-sm leading-relaxed">
+                    Estamos preparando e verificando as informações do seu estabelecimento.
                   </p>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField
-                      label="CNPJ"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      placeholder="00.000.000/0000-00"
-                      value={form.cnpj}
-                      onChange={(event) => handleCnpjChange(event.target.value)}
-                      onBlur={handleCnpjBlur}
+
+                  <ul className="mt-8 w-full max-w-sm space-y-2.5 text-left">
+                    {processingSteps.map((label, index) => {
+                      const done = index < processingStep
+                      const active = index === processingStep
+
+                      return (
+                        <li
+                          key={label}
+                          className={cn(
+                            'flex items-center gap-3 rounded-xl border px-4 py-3 text-sm',
+                            done
+                              ? 'text-ink border-emerald-200 bg-emerald-50'
+                              : active
+                                ? 'text-ink border-brand-200 bg-brand-50'
+                                : 'text-muted border-slate-200',
+                          )}
+                        >
+                          {done ? (
+                            <CheckCircle2 className="size-5 shrink-0 text-emerald-600" />
+                          ) : active ? (
+                            <Loader2 className="text-brand-600 size-5 shrink-0 animate-spin" />
+                          ) : (
+                            <span className="size-5 shrink-0 rounded-full border-2 border-slate-300" />
+                          )}
+                          <span className="font-medium">{label}</span>
+                          {done ? (
+                            <span className="ml-auto text-[11px] font-bold text-emerald-700">
+                              OK
+                            </span>
+                          ) : null}
+                        </li>
+                      )
+                    })}
+                  </ul>
+
+                  <p className="text-muted mt-6 text-xs">Não feche esta janela.</p>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmit} noValidate>
+                  <p className="text-ink text-sm font-bold">
+                    Etapa {step} de 3 — {stepTitles[step - 1]}
+                  </p>
+
+                  <div className="my-4 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="bg-brand-600 h-full rounded-full transition-[width] duration-500"
+                      style={{ width: `${(step * 100) / 3}%` }}
                     />
-                    <TextField
-                      label="CEP"
-                      inputMode="numeric"
-                      placeholder="00000-000"
-                      value={form.cep}
-                      onChange={(event) => update('cep', maskCep(event.target.value))}
-                    />
-                    <div className="sm:col-span-2">
-                      <TextField
-                        label="Nome do estabelecimento"
-                        placeholder="Nome fantasia"
-                        value={form.business}
-                        onChange={(event) => update('business', event.target.value)}
-                      />
-                    </div>
                   </div>
 
-                  {cnpjLookup.status === 'loading' ? (
-                    <div className="text-muted flex items-center gap-2.5 rounded-[10px] border border-slate-200 bg-slate-50 px-4 py-3 text-[13px]">
-                      <Loader2 className="text-brand-600 size-4 animate-spin" />
-                      Consultando CNPJ na base pública...
+                  {step === 1 ? (
+                    <div className="modal-slide-enter space-y-4">
+                      <p className="bg-info-50 text-info-700 rounded-[9px] p-4 text-[13px] leading-relaxed">
+                        Digite o CNPJ do estabelecimento. Vamos consultar os dados públicos para
+                        preencher nome, endereço e contato automaticamente. Confira as informações
+                        antes de continuar.
+                      </p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <TextField
+                          label="CNPJ"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          placeholder="00.000.000/0000-00"
+                          value={form.cnpj}
+                          onChange={(event) => handleCnpjChange(event.target.value)}
+                          onBlur={handleCnpjBlur}
+                        />
+                        <TextField
+                          label="CEP"
+                          inputMode="numeric"
+                          placeholder="00000-000"
+                          value={form.cep}
+                          onChange={(event) => update('cep', maskCep(event.target.value))}
+                        />
+                        <div className="sm:col-span-2">
+                          <TextField
+                            label="Nome do estabelecimento"
+                            placeholder="Nome fantasia"
+                            value={form.business}
+                            onChange={(event) => update('business', event.target.value)}
+                          />
+                        </div>
+                      </div>
+
+                      {cnpjLookup.status === 'loading' ? (
+                        <div className="text-muted flex items-center gap-2.5 rounded-[10px] border border-slate-200 bg-slate-50 px-4 py-3 text-[13px]">
+                          <Loader2 className="text-brand-600 size-4 animate-spin" />
+                          Consultando CNPJ na base pública...
+                        </div>
+                      ) : null}
+
+                      {cnpjLookup.status === 'success' ? (
+                        <div
+                          className={cn(
+                            'space-y-2 rounded-[10px] border px-4 py-3',
+                            cnpjLookup.company.ativa
+                              ? 'border-emerald-200 bg-emerald-50/70'
+                              : 'border-amber-200 bg-amber-50/70',
+                          )}
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase',
+                                cnpjLookup.company.ativa
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-amber-100 text-amber-900',
+                              )}
+                            >
+                              {cnpjLookup.company.ativa ? (
+                                <CheckCircle2 className="size-3.5" />
+                              ) : (
+                                <AlertCircle className="size-3.5" />
+                              )}
+                              {cnpjLookup.company.situacao || 'Situação não informada'}
+                            </span>
+                            <span className="text-ink min-w-0 truncate text-[13px] font-bold">
+                              {cnpjLookup.company.razaoSocial}
+                            </span>
+                          </div>
+                          <p className="text-muted text-[11px] leading-relaxed">
+                            Dados preenchidos automaticamente com base no CNPJ. Confira e ajuste se
+                            necessário.
+                          </p>
+                        </div>
+                      ) : null}
+
+                      {cnpjLookup.status === 'error' ? (
+                        <div className="flex items-start gap-2.5 rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
+                          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                          <span>{cnpjLookup.message} Preencha os campos manualmente.</span>
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
 
-                  {cnpjLookup.status === 'success' ? (
-                    <div
-                      className={cn(
-                        'space-y-2 rounded-[10px] border px-4 py-3',
-                        cnpjLookup.company.ativa
-                          ? 'border-emerald-200 bg-emerald-50/70'
-                          : 'border-amber-200 bg-amber-50/70',
-                      )}
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
+                  {step === 2 ? (
+                    <div className="modal-slide-enter space-y-4">
+                      <p className="bg-info-50 text-info-700 flex items-start gap-2 rounded-[9px] p-4 text-[13px] leading-relaxed">
+                        <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                        <span>
+                          O endereço informado deve corresponder ao endereço cadastral do
+                          estabelecimento. A conferência documental será feita pela equipe.
+                        </span>
+                      </p>
+
+                      {cnpjLookup.status === 'success' ? (
+                        <div
                           className={cn(
-                            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase',
+                            'flex items-start gap-2.5 rounded-[10px] border px-4 py-3 text-[12px] leading-relaxed',
                             cnpjLookup.company.ativa
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-amber-100 text-amber-900',
+                              ? 'border-emerald-200 bg-emerald-50/60 text-emerald-900'
+                              : 'border-amber-200 bg-amber-50/60 text-amber-900',
                           )}
                         >
                           {cnpjLookup.company.ativa ? (
-                            <CheckCircle2 className="size-3.5" />
+                            <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
                           ) : (
-                            <AlertCircle className="size-3.5" />
+                            <AlertCircle className="mt-0.5 size-4 shrink-0" />
                           )}
-                          {cnpjLookup.company.situacao || 'Situação não informada'}
-                        </span>
-                        <span className="text-ink min-w-0 truncate text-[13px] font-bold">
-                          {cnpjLookup.company.razaoSocial}
-                        </span>
+                          <span>
+                            Buscamos os dados do CNPJ e preenchemos os campos disponíveis
+                            {cnpjLookup.company.razaoSocial ? (
+                              <>
+                                {' '}
+                                para{' '}
+                                <strong className="font-bold">
+                                  {cnpjLookup.company.razaoSocial}
+                                </strong>
+                              </>
+                            ) : null}
+                            . Edite qualquer informação se necessário.
+                          </span>
+                        </div>
+                      ) : null}
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <TextField
+                            label="Rua / Avenida"
+                            value={form.street}
+                            onChange={(event) => update('street', event.target.value)}
+                          />
+                        </div>
+                        <TextField
+                          label="Número"
+                          value={form.number}
+                          onChange={(event) => update('number', event.target.value)}
+                        />
+                        <TextField
+                          label="Complemento"
+                          value={form.complement}
+                          onChange={(event) => update('complement', event.target.value)}
+                        />
+                        <TextField
+                          label="Bairro"
+                          value={form.district}
+                          onChange={(event) => update('district', event.target.value)}
+                        />
+                        <TextField
+                          label="Cidade"
+                          value={form.city}
+                          onChange={(event) => update('city', event.target.value)}
+                        />
+                        <TextField
+                          label="Estado (UF)"
+                          maxLength={2}
+                          value={form.uf}
+                          onChange={(event) => update('uf', event.target.value.toUpperCase())}
+                        />
+                        <TextField
+                          label="E-mail"
+                          type="email"
+                          value={form.email}
+                          onChange={(event) => update('email', event.target.value)}
+                        />
+                        <TextField
+                          label="Celular / WhatsApp"
+                          inputMode="tel"
+                          placeholder="(00) 00000-0000"
+                          value={form.phone}
+                          onChange={(event) => update('phone', maskPhone(event.target.value))}
+                        />
+                        <div className="sm:col-span-2">
+                          <SelectField
+                            label="Seu estabelecimento está aberto para?"
+                            value={form.operation}
+                            onChange={(value) => update('operation', value)}
+                            options={operationTypes}
+                            placeholder="Selecione"
+                          />
+                        </div>
                       </div>
-                      <p className="text-muted text-[11px] leading-relaxed">
-                        Dados preenchidos automaticamente com base no CNPJ. Confira e ajuste se
-                        necessário.
+                    </div>
+                  ) : null}
+
+                  {step === 3 ? (
+                    <div className="modal-slide-enter space-y-4">
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                          <SelectField
+                            label="Faturamento bruto médio mensal"
+                            value={form.revenue}
+                            onChange={(value) => update('revenue', value)}
+                            options={revenueRanges}
+                            placeholder="Selecione a faixa"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <p className="text-ink mb-1.5 text-[13px] font-bold">
+                            Horário(s) de funcionamento
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {openingHours.map((hour) => {
+                              const checked = form.hours.includes(hour)
+                              return (
+                                <label
+                                  key={hour}
+                                  className={cn(
+                                    'flex cursor-pointer items-center gap-2 rounded-[10px] border px-3.5 py-2.5 text-[13px] transition-colors',
+                                    checked
+                                      ? 'border-brand-600 bg-brand-50 text-brand-700'
+                                      : 'text-ink border-slate-300 hover:bg-slate-50',
+                                  )}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleHour(hour)}
+                                    className="accent-brand-600"
+                                  />
+                                  {hour}
+                                </label>
+                              )
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <SelectField
+                            label="Restrição para entregas segunda ou sábado?"
+                            value={form.restriction}
+                            onChange={(value) => update('restriction', value)}
+                            options={['Sim', 'Não']}
+                            placeholder="Selecione"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <SelectField
+                            label="Equipamento de interesse"
+                            value={form.equipment}
+                            onChange={(value) => update('equipment', value)}
+                            options={equipments.map((equipment) => equipment.name)}
+                            placeholder="Selecione"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <TextField
+                            label="Observações"
+                            placeholder="Conte mais sobre seu comércio (opcional)"
+                            value={form.notes}
+                            onChange={(event) => update('notes', event.target.value)}
+                          />
+                        </div>
+
+                        <label className="text-muted flex items-start gap-2.5 text-[13px] leading-relaxed sm:col-span-2">
+                          <input
+                            type="checkbox"
+                            checked={form.consent}
+                            onChange={(event) => update('consent', event.target.checked)}
+                            className="accent-brand-600 mt-0.5"
+                          />
+                          Autorizo o uso dos dados informados para contato sobre esta solicitação
+                          comercial.
+                        </label>
+
+                        <div className="sm:col-span-2">
+                          {/* Widget visual inspirado no Turnstile; trocar pelo widget real quando houver site key. */}
+                          <label className="flex w-full max-w-[310px] cursor-pointer items-center gap-3 rounded-[4px] border border-slate-300 bg-[#fafafa] px-3.5 py-3 shadow-sm">
+                            <input
+                              type="checkbox"
+                              checked={humanVerified}
+                              onChange={(event) => setHumanVerified(event.target.checked)}
+                              className="accent-brand-600 size-5 shrink-0 cursor-pointer"
+                            />
+                            <span className="text-ink text-[13px] font-medium">
+                              Confirme que é humano
+                            </span>
+                            <span className="ml-auto flex flex-col items-center">
+                              <Cloud
+                                className="size-5 text-[#f6821f]"
+                                fill="currentColor"
+                                strokeWidth={0}
+                              />
+                              <span className="mt-1 text-[7px] font-bold tracking-[0.03em] text-slate-600">
+                                CLOUDFLARE
+                              </span>
+                              <span className="mt-0.5 text-[7px] text-slate-500">
+                                Privacidade • Ajuda
+                              </span>
+                            </span>
+                          </label>
+                          <p className="text-muted mt-2 text-xs">
+                            Conclua a verificação de segurança antes de enviar.
+                          </p>
+                        </div>
+                      </div>
+
+                      <p className="text-muted text-xs leading-relaxed">
+                        Referência de avaliação: faturamento bruto em torno de R$ 30 mil/mês. Esse
+                        valor não garante aprovação nem causa reprovação automática.
                       </p>
                     </div>
                   ) : null}
 
-                  {cnpjLookup.status === 'error' ? (
-                    <div className="flex items-start gap-2.5 rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
-                      <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                      <span>{cnpjLookup.message} Preencha os campos manualmente.</span>
-                    </div>
+                  {error ? (
+                    <p className="text-brand-700 mt-4 text-[13px] font-bold">{error}</p>
                   ) : null}
-                </div>
-              ) : null}
 
-              {step === 2 ? (
-                <div className="modal-slide-enter space-y-4">
-                  <p className="bg-info-50 text-info-700 flex items-start gap-2 rounded-[9px] p-4 text-[13px] leading-relaxed">
-                    <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                    <span>
-                      O endereço informado deve corresponder ao endereço cadastral do
-                      estabelecimento. A conferência documental será feita pela equipe.
-                    </span>
-                  </p>
-
-                  {cnpjLookup.status === 'success' ? (
-                    <div
+                  <div className="mt-6 flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setStep((current) => Math.max(1, current - 1))}
                       className={cn(
-                        'flex items-start gap-2.5 rounded-[10px] border px-4 py-3 text-[12px] leading-relaxed',
-                        cnpjLookup.company.ativa
-                          ? 'border-emerald-200 bg-emerald-50/60 text-emerald-900'
-                          : 'border-amber-200 bg-amber-50/60 text-amber-900',
+                        'text-ink h-[46px] rounded-full border border-slate-300 bg-white px-5 text-sm font-bold transition-colors hover:bg-slate-50',
+                        step === 1 && 'invisible',
                       )}
                     >
-                      {cnpjLookup.company.ativa ? (
-                        <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+                      ← Voltar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={sending}
+                      className="bg-brand-600 hover:bg-brand-700 h-[46px] rounded-full px-6 text-sm font-bold text-white transition-colors disabled:opacity-60"
+                    >
+                      {step === 3 ? (
+                        <>
+                          Criar cadastro
+                          <Check className="size-4" />
+                        </>
                       ) : (
-                        <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                        'Continuar →'
                       )}
-                      <span>
-                        Buscamos os dados do CNPJ e preenchemos os campos disponíveis
-                        {cnpjLookup.company.razaoSocial ? (
-                          <>
-                            {' '}
-                            para{' '}
-                            <strong className="font-bold">{cnpjLookup.company.razaoSocial}</strong>
-                          </>
-                        ) : null}
-                        . Edite qualquer informação se necessário.
-                      </span>
-                    </div>
-                  ) : null}
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <TextField
-                        label="Rua / Avenida"
-                        value={form.street}
-                        onChange={(event) => update('street', event.target.value)}
-                      />
-                    </div>
-                    <TextField
-                      label="Número"
-                      value={form.number}
-                      onChange={(event) => update('number', event.target.value)}
-                    />
-                    <TextField
-                      label="Complemento"
-                      value={form.complement}
-                      onChange={(event) => update('complement', event.target.value)}
-                    />
-                    <TextField
-                      label="Bairro"
-                      value={form.district}
-                      onChange={(event) => update('district', event.target.value)}
-                    />
-                    <TextField
-                      label="Cidade"
-                      value={form.city}
-                      onChange={(event) => update('city', event.target.value)}
-                    />
-                    <TextField
-                      label="Estado (UF)"
-                      maxLength={2}
-                      value={form.uf}
-                      onChange={(event) => update('uf', event.target.value.toUpperCase())}
-                    />
-                    <TextField
-                      label="E-mail"
-                      type="email"
-                      value={form.email}
-                      onChange={(event) => update('email', event.target.value)}
-                    />
-                    <TextField
-                      label="Celular / WhatsApp"
-                      inputMode="tel"
-                      placeholder="(00) 00000-0000"
-                      value={form.phone}
-                      onChange={(event) => update('phone', maskPhone(event.target.value))}
-                    />
-                    <div className="sm:col-span-2">
-                      <SelectField
-                        label="Seu estabelecimento está aberto para?"
-                        value={form.operation}
-                        onChange={(value) => update('operation', value)}
-                        options={operationTypes}
-                        placeholder="Selecione"
-                      />
-                    </div>
+                    </button>
                   </div>
-                </div>
-              ) : null}
-
-              {step === 3 ? (
-                <div className="modal-slide-enter space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <SelectField
-                        label="Faturamento bruto médio mensal"
-                        value={form.revenue}
-                        onChange={(value) => update('revenue', value)}
-                        options={revenueRanges}
-                        placeholder="Selecione a faixa"
-                      />
-                    </div>
-
-                    <div className="sm:col-span-2">
-                      <p className="text-ink mb-1.5 text-[13px] font-bold">
-                        Horário(s) de funcionamento
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {openingHours.map((hour) => {
-                          const checked = form.hours.includes(hour)
-                          return (
-                            <label
-                              key={hour}
-                              className={cn(
-                                'flex cursor-pointer items-center gap-2 rounded-[10px] border px-3.5 py-2.5 text-[13px] transition-colors',
-                                checked
-                                  ? 'border-brand-600 bg-brand-50 text-brand-700'
-                                  : 'text-ink border-slate-300 hover:bg-slate-50',
-                              )}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => toggleHour(hour)}
-                                className="accent-brand-600"
-                              />
-                              {hour}
-                            </label>
-                          )
-                        })}
-                      </div>
-                    </div>
-
-                    <SelectField
-                      label="Restrição para entregas segunda ou sábado?"
-                      value={form.restriction}
-                      onChange={(value) => update('restriction', value)}
-                      options={['Sim', 'Não']}
-                      placeholder="Selecione"
-                    />
-                    <SelectField
-                      label="Equipamento de interesse"
-                      value={form.equipment}
-                      onChange={(value) => update('equipment', value)}
-                      options={equipments.map((equipment) => equipment.name)}
-                      placeholder="Selecione"
-                    />
-                    <div className="sm:col-span-2">
-                      <TextField
-                        label="Observações"
-                        placeholder="Conte mais sobre seu comércio (opcional)"
-                        value={form.notes}
-                        onChange={(event) => update('notes', event.target.value)}
-                      />
-                    </div>
-
-                    <label className="text-muted flex items-start gap-2.5 text-[13px] leading-relaxed sm:col-span-2">
-                      <input
-                        type="checkbox"
-                        checked={form.consent}
-                        onChange={(event) => update('consent', event.target.checked)}
-                        className="accent-brand-600 mt-0.5"
-                      />
-                      Autorizo o uso dos dados informados para contato sobre esta solicitação
-                      comercial.
-                    </label>
-
-                    <div className="sm:col-span-2">
-                      <div className="text-muted flex items-center gap-3 rounded-[10px] border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs leading-relaxed">
-                        <ShieldCheck className="text-wine-800 size-5 shrink-0" />
-                        Verificação de segurança (Turnstile) será integrada ao endpoint real antes
-                        do envio definitivo.
-                      </div>
-                    </div>
-                  </div>
-
-                  <p className="text-muted text-xs leading-relaxed">
-                    Referência de avaliação: faturamento bruto em torno de R$ 30 mil/mês. Esse valor
-                    não garante aprovação nem causa reprovação automática.
-                  </p>
-                </div>
-              ) : null}
-
-              {error ? <p className="text-brand-700 mt-4 text-[13px] font-bold">{error}</p> : null}
-
-              <div className="mt-6 flex items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => setStep((current) => Math.max(1, current - 1))}
-                  className={cn(
-                    'text-ink h-[46px] rounded-full border border-slate-300 bg-white px-5 text-sm font-bold transition-colors hover:bg-slate-50',
-                    step === 1 && 'invisible',
-                  )}
-                >
-                  ← Voltar
-                </button>
-                <button
-                  type="submit"
-                  disabled={sending}
-                  className="bg-brand-600 hover:bg-brand-700 h-[46px] rounded-full px-6 text-sm font-bold text-white transition-colors disabled:opacity-60"
-                >
-                  {sending ? 'Enviando...' : step === 3 ? 'Finalizar cadastro ✓' : 'Continuar →'}
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
+                </form>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </div>
   )

@@ -10,6 +10,11 @@ export const appConfig = {
     whatsapp: '5519998505139',
     whatsappMessage: 'Olá! Gostaria de atendimento sobre equipamentos em comodato.',
   },
+  app: {
+    name: 'Aplicativo oficial',
+    downloadUrl: import.meta.env.VITE_APP_DOWNLOAD_URL?.trim() ?? '',
+    description: 'Para finalizar seu cadastro e fazer pedidos, continue pelo aplicativo oficial.',
+  },
 } as const
 
 export function whatsappUrl(message: string = appConfig.contact.whatsappMessage) {

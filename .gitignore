@@ -15,6 +15,12 @@ dist-ssr
 # Cloudflare / Wrangler
 .wrangler
 .dev.vars
+
+# Supabase (estado local da CLI)
+.supabase
+supabase/.temp
+
+# Env
 .env
 .env.*
 !.env.example
