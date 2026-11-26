@@ -1,32 +1,29 @@
-import { FileText, MessageCircle, Phone } from 'lucide-react'
+import { ClipboardList, FileText, Headset } from 'lucide-react'
 import { useRequestModal } from '@/components/request/requestModalContext'
 import { buttonStyles } from '@/components/ui/buttonStyles'
 import { Container } from '@/components/ui/Container'
-import { appConfig, whatsappUrl } from '@/lib/config'
-import { openSupportChat } from '@/lib/support'
 import { SectionHeading } from './SectionHeading'
 
 const channels = [
   {
     icon: FileText,
-    title: 'Formulário',
-    description: 'Cadastre seu estabelecimento e solicite avaliação comercial.',
-    action: 'form' as const,
-    label: 'Preencher cadastro',
+    title: 'Cadastro online',
+    description: 'Preencha os dados do seu estabelecimento e envie para avaliação comercial.',
+    label: 'Iniciar cadastro',
   },
   {
-    icon: MessageCircle,
-    title: 'Atendimento online',
-    description: 'Abra o chat para orientações iniciais. Atendimento humano ainda não integrado.',
-    action: 'chat' as const,
-    label: 'Abrir chat',
+    icon: ClipboardList,
+    title: 'Análise comercial',
+    description:
+      'A equipe avalia o perfil, a região e as condições aplicáveis a partir do cadastro.',
+    label: 'Quero me cadastrar',
   },
   {
-    icon: Phone,
-    title: 'WhatsApp',
-    description: 'Entre em contato pelo número configurado para a operação.',
-    action: 'whatsapp' as const,
-    label: 'Falar no WhatsApp',
+    icon: Headset,
+    title: 'Atendimento da equipe',
+    description:
+      'O contato com a equipe comercial acontece após o envio do cadastro do estabelecimento.',
+    label: 'Cadastrar meu comércio',
   },
 ]
 
@@ -37,9 +34,9 @@ export function HelpCenter() {
     <section id="atendimento" className="py-14 sm:py-16 lg:py-[90px]">
       <Container>
         <SectionHeading
-          eyebrow="Central de atendimento"
+          eyebrow="Atendimento"
           title="Como podemos ajudar?"
-          description="Escolha a forma de contato mais conveniente para seu comércio."
+          description="Todo o atendimento começa pelo cadastro do estabelecimento."
         />
 
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:mt-9 lg:grid-cols-3">
@@ -58,47 +55,16 @@ export function HelpCenter() {
                 {channel.description}
               </p>
 
-              {channel.action === 'form' ? (
-                <button
-                  type="button"
-                  onClick={() => openRequest()}
-                  className={buttonStyles({ className: 'mt-6 w-full' })}
-                >
-                  {channel.label}
-                </button>
-              ) : null}
-
-              {channel.action === 'chat' ? (
-                <button
-                  type="button"
-                  onClick={openSupportChat}
-                  className={buttonStyles({ className: 'mt-6 w-full' })}
-                >
-                  {channel.label}
-                </button>
-              ) : null}
-
-              {channel.action === 'whatsapp' ? (
-                <a
-                  href={whatsappUrl()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={buttonStyles({ className: 'mt-6 w-full' })}
-                >
-                  {channel.label}
-                </a>
-              ) : null}
+              <button
+                type="button"
+                onClick={() => openRequest()}
+                className={buttonStyles({ className: 'mt-6 w-full' })}
+              >
+                {channel.label}
+              </button>
             </article>
           ))}
         </div>
-
-        <p className="text-muted mt-5 text-xs">
-          Dúvidas? Envie um e-mail para{' '}
-          <a href={`mailto:${appConfig.contact.email}`} className="text-wine-800 font-semibold">
-            {appConfig.contact.email}
-          </a>
-          .
-        </p>
       </Container>
     </section>
   )

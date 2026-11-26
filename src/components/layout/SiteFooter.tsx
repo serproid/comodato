@@ -3,7 +3,7 @@ import { buttonStyles } from '@/components/ui/buttonStyles'
 import { Container } from '@/components/ui/Container'
 import { Logo } from '@/components/ui/Logo'
 import { useRequestModal } from '@/components/request/requestModalContext'
-import { appConfig, whatsappUrl } from '@/lib/config'
+import { appConfig } from '@/lib/config'
 
 const navLinks = [
   { label: 'Equipamentos', href: '#equipamentos' },
@@ -41,24 +41,10 @@ export function SiteFooter() {
           </div>
 
           <div>
-            <p className="text-sm font-bold">Contato e suporte</p>
-            <div className="mt-4 space-y-2.5 text-sm text-white/80">
-              <a
-                href={`mailto:${appConfig.contact.email}`}
-                className="block break-all hover:text-white"
-              >
-                {appConfig.contact.email}
-              </a>
-              <a
-                href={whatsappUrl()}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block hover:text-white"
-              >
-                WhatsApp: {appConfig.contact.phone}
-              </a>
-              <p>Telefone: {appConfig.contact.phone}</p>
-            </div>
+            <p className="text-sm font-bold">Comece agora</p>
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/80">
+              O atendimento e a análise comercial começam pelo cadastro do seu estabelecimento.
+            </p>
             <button
               type="button"
               onClick={() => openRequest()}

@@ -45,7 +45,7 @@ App em `http://localhost:5173`.
 1. Header vermelho fixo + hero com imagem, selo e faixa de públicos
 2. Catálogo comercial (9 equipamentos)
 3. Como funciona (3 passos)
-4. Central de atendimento (formulário, chat e WhatsApp)
+4. Central de atendimento (atalhos para o cadastro)
 5. Portfólio de bebidas (4 categorias)
 6. “Mais visibilidade para suas bebidas”
 7. “Seu ponto de venda merece atenção”
@@ -61,9 +61,8 @@ App em `http://localhost:5173`.
   cliente vai direto para a tela final com o aviso “Cadastro já aprovado”.
 - O envio grava no **Supabase** quando configurado; sem credenciais, usa um stub local (nada é
   gravado) para permitir testar o fluxo.
-- Atendimento flutuante em `src/components/landing/SupportWidget.tsx`: chat de demonstração local,
-  atalho para o cadastro e WhatsApp.
-- Contatos/WhatsApp ficam em `src/lib/config.ts`.
+- Todos os atalhos de contato (cards de atendimento, rodapé e botão flutuante) abrem o fluxo de
+  cadastro. Não há WhatsApp nem chat ativo nesta fase.
 
 ## Supabase
 
@@ -219,7 +218,7 @@ npm run deploy
 - [ ] Aprovar/gerenciar as solicitações no admin (hoje o status fica `novo`)
 - [ ] CRUD real de clientes/contratos no Supabase (telas atuais são mock)
 - [ ] Mover o rate limit da consulta de CNPJ para um Worker (hoje é no cliente)
-- [ ] Chat/atendimento real (hoje é demonstração local)
+- [ ] Integrar WhatsApp/chat no futuro, se for desejado (hoje tudo vai para o cadastro)
 - [ ] Substituir as imagens ilustrativas pelas mídias oficiais, se houver
 - [ ] Otimizar `mesas-cadeiras.png`
 - [ ] Ajustes finais de SEO/Open Graph
