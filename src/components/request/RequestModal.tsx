@@ -1,4 +1,12 @@
-import { AlertCircle, Check, CheckCircle2, Loader2, ShieldCheck, X } from 'lucide-react'
+import {
+  AlertCircle,
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Loader2,
+  ShieldCheck,
+  X,
+} from 'lucide-react'
 import {
   useEffect,
   useRef,
@@ -154,6 +162,7 @@ export function RequestModal({
   const [cnpjLookup, setCnpjLookup] = useState<CnpjLookupState>({ status: 'idle' })
   const lookupAbortRef = useRef<AbortController | null>(null)
   const lastLookupRef = useRef('')
+  const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -174,6 +183,10 @@ export function RequestModal({
   useEffect(() => {
     return () => lookupAbortRef.current?.abort()
   }, [])
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 })
+  }, [step, protocol])
 
   const update = <Key extends keyof EquipmentRequest>(key: Key, value: EquipmentRequest[Key]) => {
     setForm((current) => ({ ...current, [key]: value }))
@@ -337,7 +350,10 @@ export function RequestModal({
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="flex max-h-[96dvh] w-full max-w-[850px] flex-col overflow-hidden rounded-t-[22px] bg-white shadow-[0_20px_90px_rgba(0,0,0,0.32)] sm:rounded-3xl">
+      <div
+        ref={scrollRef}
+        className="max-h-[96dvh] w-full max-w-[850px] overflow-y-auto rounded-t-[22px] bg-white shadow-[0_20px_90px_rgba(0,0,0,0.32)] sm:rounded-3xl"
+      >
         <div className="bg-brand-600 flex items-center justify-between gap-4 px-5 py-4 text-white sm:px-7 sm:py-5">
           <h2 id="request-title" className="text-[22px] font-bold sm:text-[26px]">
             Cadastro do estabelecimento
@@ -352,7 +368,7 @@ export function RequestModal({
           </button>
         </div>
 
-        <div className="overflow-y-auto p-5 sm:p-7">
+        <div className="p-5 sm:p-7">
           {protocol ? (
             <div className="py-6 text-center">
               <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
@@ -472,10 +488,42 @@ export function RequestModal({
 
               {step === 2 ? (
                 <div className="modal-slide-enter space-y-4">
-                  <p className="bg-info-50 text-info-700 rounded-[9px] p-4 text-[13px] leading-relaxed">
-                    O endereço informado deve corresponder ao endereço cadastral do estabelecimento.
-                    A conferência documental será feita pela equipe.
+                  <p className="bg-info-50 text-info-700 flex items-start gap-2 rounded-[9px] p-4 text-[13px] leading-relaxed">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                    <span>
+                      O endereço informado deve corresponder ao endereço cadastral do
+                      estabelecimento. A conferência documental será feita pela equipe.
+                    </span>
                   </p>
+
+                  {cnpjLookup.status === 'success' ? (
+                    <div
+                      className={cn(
+                        'flex items-start gap-2.5 rounded-[10px] border px-4 py-3 text-[12px] leading-relaxed',
+                        cnpjLookup.company.ativa
+                          ? 'border-emerald-200 bg-emerald-50/60 text-emerald-900'
+                          : 'border-amber-200 bg-amber-50/60 text-amber-900',
+                      )}
+                    >
+                      {cnpjLookup.company.ativa ? (
+                        <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+                      ) : (
+                        <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                      )}
+                      <span>
+                        Buscamos os dados do CNPJ e preenchemos os campos disponíveis
+                        {cnpjLookup.company.razaoSocial ? (
+                          <>
+                            {' '}
+                            para{' '}
+                            <strong className="font-bold">{cnpjLookup.company.razaoSocial}</strong>
+                          </>
+                        ) : null}
+                        . Edite qualquer informação se necessário.
+                      </span>
+                    </div>
+                  ) : null}
+
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="sm:col-span-2">
                       <TextField

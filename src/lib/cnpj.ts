@@ -37,6 +37,7 @@ type BrasilApiCnpjResponse = {
   uf?: string | null
   email?: string | null
   ddd_telefone_1?: string | null
+  ddd_telefone_2?: string | null
 }
 
 const onlyDigits = (value: string | number | null | undefined) =>
@@ -77,7 +78,10 @@ export async function lookupCnpj(cnpj: string, signal?: AbortSignal): Promise<Cn
   let street = data.logradouro?.trim() ?? ''
 
   if (number && street.toLowerCase().endsWith(number.toLowerCase())) {
-    const withoutNumber = street.slice(0, -number.length).trim()
+    const withoutNumber = street
+      .slice(0, -number.length)
+      .replace(/[,\s-]+$/, '')
+      .trim()
     if (withoutNumber) street = withoutNumber
   }
 
@@ -95,6 +99,6 @@ export async function lookupCnpj(cnpj: string, signal?: AbortSignal): Promise<Cn
     city: data.municipio?.trim() ?? '',
     uf: (data.uf ?? '').toUpperCase(),
     email: data.email?.trim() ?? '',
-    phone: onlyDigits(data.ddd_telefone_1),
+    phone: onlyDigits(data.ddd_telefone_1 || data.ddd_telefone_2),
   }
 }
