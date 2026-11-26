@@ -1,4 +1,4 @@
-import { FileText, LayoutDashboard, LogOut, Settings, Users } from 'lucide-react'
+import { ClipboardList, LayoutDashboard, LogOut, Smartphone } from 'lucide-react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/app/authContext'
 import { Logo } from '@/components/ui/Logo'
@@ -6,13 +6,14 @@ import { cn } from '@/lib/cn'
 
 const navItems = [
   { to: '/admin', label: 'Visão geral', icon: LayoutDashboard, end: true },
-  { to: '/admin/contratos', label: 'Contratos', icon: FileText },
-  { to: '/admin/clientes', label: 'Clientes', icon: Users },
-  { to: '/admin/configuracoes', label: 'Configurações', icon: Settings },
+  { to: '/admin/cadastros', label: 'Cadastros', icon: ClipboardList },
+  { to: '/admin/aplicativo', label: 'Aplicativo', icon: Smartphone },
 ]
 
 const pageTitles: Record<string, string> = {
   '/admin': 'Visão geral',
+  '/admin/cadastros': 'Cadastros',
+  '/admin/aplicativo': 'Aplicativo',
   '/admin/contratos': 'Contratos',
   '/admin/clientes': 'Clientes',
   '/admin/configuracoes': 'Configurações',
@@ -138,11 +139,12 @@ export function AdminLayout() {
                 end={item.end}
                 className={({ isActive }) =>
                   cn(
-                    'flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap',
+                    'flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap',
                     isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-100',
                   )
                 }
               >
+                <item.icon className="size-4" />
                 {item.label}
               </NavLink>
             ))}

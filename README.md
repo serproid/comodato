@@ -25,17 +25,35 @@ App em `http://localhost:5173`.
 
 ## Rotas
 
-| Rota                   | Descrição                              |
-| ---------------------- | -------------------------------------- |
-| `/`                    | Landing page                           |
-| `/admin/login`         | Login do painel (demo: qualquer senha) |
-| `/admin`               | Visão geral                            |
-| `/admin/contratos`     | Contratos                              |
-| `/admin/clientes`      | Clientes                               |
-| `/admin/configuracoes` | Configurações                          |
+| Rota                | Descrição                                         |
+| ------------------- | ------------------------------------------------- |
+| `/`                 | Landing page                                      |
+| `/admin/login`      | Login do painel (Supabase Auth ou demo)           |
+| `/admin`            | Visão geral com dados reais dos cadastros         |
+| `/admin/cadastros`  | Cadastros dos clientes (lista, busca e detalhes)  |
+| `/admin/aplicativo` | Link externo ou upload do APK do aplicativo       |
 
-> A autenticação é um **placeholder** (`src/lib/auth.ts`). Troque por autenticação real antes de
-> produção.
+> As rotas `/admin/contratos`, `/admin/clientes` e `/admin/configuracoes` continuam como telas de
+> exemplo, fora do menu, até o CRUD de contratos/clientes entrar.
+
+## Painel do admin
+
+O painel é mobile-first (menu horizontal no mobile, sidebar no desktop):
+
+- **Visão geral** — totais reais de cadastros, aprovados, em análise e reprovados, gráfico dos
+  últimos 6 meses e últimos cadastros recebidos.
+- **Cadastros** — lista os registros da tabela `public.solicitacoes`, com busca por nome/CNPJ/cidade/
+  e-mail, filtro por status e contagem. No mobile os registros viram cards; no desktop, tabela.
+- **Detalhes do cliente** — modal com CNPJ, razão social, situação cadastral, endereço completo,
+  contato, perfil comercial, equipamento, observações, protocolo e datas. O admin pode alterar o
+  status (`aprovado`, `em análise`, `reprovado`, `concluído`, `novo`).
+- **Aplicativo** — configuração do link App Store/Play Store ou upload do APK no bucket privado.
+
+A leitura e a atualização usam o usuário autenticado no Supabase (RLS). Sem Supabase configurado, as
+páginas mostram um aviso e o login continua no modo demonstração.
+
+> A autenticação usa **Supabase Auth** quando `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` existem.
+> Sem essas variáveis, o painel fica no modo demo (qualquer e-mail/senha).
 
 ## Landing page
 
@@ -99,7 +117,7 @@ aprovado em `src/lib/registration.ts`.
 
 ## Aplicativo oficial (admin)
 
-A tela **Configurações → Aplicativo oficial** grava em `public.configuracoes`. O admin escolhe:
+A tela **Aplicativo** (no menu do admin) grava em `public.configuracoes`. O admin escolhe:
 
 - **Link externo** — App Store, Play Store ou qualquer URL; o botão da tela de aprovação abre
   direto.
@@ -235,8 +253,7 @@ npm run deploy
 - [ ] Configurar credenciais do Supabase (URL + anon key) e aplicar as duas migrations
 - [ ] Criar o usuário admin no Supabase Auth e publicar a Edge Function `app-download`
 - [ ] Conectar o repositório no Cloudflare Pages/Workers e configurar o domínio de dev
-- [ ] Painel de solicitações no admin (hoje só a configuração do app está integrada)
-- [ ] CRUD real de clientes/contratos no Supabase (telas atuais são mock)
+- [ ] CRUD de contratos/clientes no Supabase (telas legadas ainda são mock e estão fora do menu)
 - [ ] Mover o rate limit da consulta de CNPJ para um Worker (hoje é no cliente)
 - [ ] Integrar WhatsApp/chat no futuro, se for desejado (hoje tudo vai para o cadastro)
 - [ ] Substituir as imagens ilustrativas pelas mídias oficiais, se houver
