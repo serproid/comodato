@@ -15,7 +15,7 @@ import { RequestModalProvider } from '@/components/request/RequestModalProvider'
 export function LandingPage() {
   return (
     <RequestModalProvider>
-      <div className="overflow-x-hidden bg-white">
+      <div className="bg-white">
         <SiteHeader />
         <main>
           <Hero />

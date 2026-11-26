@@ -51,6 +51,7 @@
   }
 
   body {
+    overflow-x: clip;
     background-color: #fff;
     color: var(--color-ink);
     font-family: var(--font-sans);

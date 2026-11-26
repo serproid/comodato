@@ -1,9 +1,16 @@
-import { Check, ShieldCheck, X } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
-import { Field } from '@/components/ui/Field'
+import { AlertCircle, Check, CheckCircle2, Loader2, ShieldCheck, X } from 'lucide-react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from 'react'
 import { equipments } from '@/content/equipments'
 import { openingHours, operationTypes, revenueRanges } from '@/content/site'
 import { cn } from '@/lib/cn'
+import { lookupCnpj, type CnpjCompany } from '@/lib/cnpj'
 import { submitEquipmentRequest, type EquipmentRequest } from '@/lib/requests'
 
 const stepTitles = ['Identificação', 'Dados do estabelecimento', 'Perfil comercial'] as const
@@ -77,6 +84,26 @@ const inputClass =
 
 const selectClass = cn(inputClass, 'appearance-none')
 
+type CnpjLookupState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'success'; company: CnpjCompany }
+  | { status: 'error'; message: string }
+
+function TextField({
+  label,
+  hint,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode }) {
+  return (
+    <label className="text-ink flex flex-col gap-1.5 text-[13px] font-bold">
+      {label}
+      <input className={inputClass} {...props} />
+      {hint ? <span className="text-muted text-[11px] font-normal">{hint}</span> : null}
+    </label>
+  )
+}
+
 function SelectField({
   label,
   value,
@@ -124,6 +151,9 @@ export function RequestModal({
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
   const [protocol, setProtocol] = useState<string | null>(null)
+  const [cnpjLookup, setCnpjLookup] = useState<CnpjLookupState>({ status: 'idle' })
+  const lookupAbortRef = useRef<AbortController | null>(null)
+  const lastLookupRef = useRef('')
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -141,6 +171,10 @@ export function RequestModal({
     }
   }, [onClose])
 
+  useEffect(() => {
+    return () => lookupAbortRef.current?.abort()
+  }, [])
+
   const update = <Key extends keyof EquipmentRequest>(key: Key, value: EquipmentRequest[Key]) => {
     setForm((current) => ({ ...current, [key]: value }))
   }
@@ -152,6 +186,78 @@ export function RequestModal({
         ? current.hours.filter((item) => item !== hour)
         : [...current.hours, hour],
     }))
+  }
+
+  async function runCnpjLookup(normalized: string) {
+    if (lastLookupRef.current === normalized) return
+
+    lastLookupRef.current = normalized
+    lookupAbortRef.current?.abort()
+
+    const controller = new AbortController()
+    lookupAbortRef.current = controller
+    setCnpjLookup({ status: 'loading' })
+
+    try {
+      const company = await lookupCnpj(normalized, controller.signal)
+      if (controller.signal.aborted) return
+
+      setForm((current) => ({
+        ...current,
+        business: company.nomeFantasia || company.razaoSocial || current.business,
+        cep: company.cep ? maskCep(company.cep) : current.cep,
+        street: company.street || current.street,
+        number: company.number || current.number,
+        complement: company.complement || current.complement,
+        district: company.district || current.district,
+        city: company.city || current.city,
+        uf: company.uf || current.uf,
+        email: company.email || current.email,
+        phone: company.phone ? maskPhone(company.phone) : current.phone,
+      }))
+
+      setCnpjLookup({ status: 'success', company })
+    } catch (lookupError) {
+      if (controller.signal.aborted) return
+
+      setCnpjLookup({
+        status: 'error',
+        message:
+          lookupError instanceof Error ? lookupError.message : 'Não foi possível consultar o CNPJ.',
+      })
+    }
+  }
+
+  function handleCnpjChange(value: string) {
+    const masked = maskCnpj(value)
+    update('cnpj', masked)
+
+    const normalized = digits(masked)
+
+    if (normalized.length < 14) {
+      lookupAbortRef.current?.abort()
+      lastLookupRef.current = ''
+      if (cnpjLookup.status !== 'idle') setCnpjLookup({ status: 'idle' })
+      return
+    }
+
+    if (!validCnpj(normalized)) {
+      lookupAbortRef.current?.abort()
+      lastLookupRef.current = ''
+      if (cnpjLookup.status !== 'idle') setCnpjLookup({ status: 'idle' })
+      return
+    }
+
+    void runCnpjLookup(normalized)
+  }
+
+  function handleCnpjBlur() {
+    const normalized = digits(form.cnpj)
+    if (normalized.length !== 14 || !validCnpj(normalized)) return
+    if (cnpjLookup.status === 'loading') return
+
+    if (cnpjLookup.status === 'error') lastLookupRef.current = ''
+    void runCnpjLookup(normalized)
   }
 
   function validate(currentStep: number) {
@@ -223,7 +329,7 @@ export function RequestModal({
 
   return (
     <div
-      className="bg-wine-950/60 fixed inset-0 z-50 flex items-end justify-center backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#1d0915]/70 backdrop-blur-[5px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="request-title"
@@ -233,7 +339,7 @@ export function RequestModal({
     >
       <div className="flex max-h-[96dvh] w-full max-w-[850px] flex-col overflow-hidden rounded-t-[22px] bg-white shadow-[0_20px_90px_rgba(0,0,0,0.32)] sm:rounded-3xl">
         <div className="bg-brand-600 flex items-center justify-between gap-4 px-5 py-4 text-white sm:px-7 sm:py-5">
-          <h2 id="request-title" className="text-xl font-semibold sm:text-2xl">
+          <h2 id="request-title" className="text-[22px] font-bold sm:text-[26px]">
             Cadastro do estabelecimento
           </h2>
           <button
@@ -281,18 +387,21 @@ export function RequestModal({
               {step === 1 ? (
                 <div className="modal-slide-enter space-y-4">
                   <p className="bg-info-50 text-info-700 rounded-[9px] p-4 text-[13px] leading-relaxed">
-                    Informe o CNPJ e o CEP do estabelecimento. A validação verifica o formato e os
-                    dígitos do CNPJ, sem consultar a Receita Federal.
+                    Digite o CNPJ do estabelecimento. Vamos consultar os dados públicos para
+                    preencher nome, endereço e contato automaticamente. Confira as informações antes
+                    de continuar.
                   </p>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Field
+                    <TextField
                       label="CNPJ"
                       inputMode="numeric"
+                      autoComplete="off"
                       placeholder="00.000.000/0000-00"
                       value={form.cnpj}
-                      onChange={(event) => update('cnpj', maskCnpj(event.target.value))}
+                      onChange={(event) => handleCnpjChange(event.target.value)}
+                      onBlur={handleCnpjBlur}
                     />
-                    <Field
+                    <TextField
                       label="CEP"
                       inputMode="numeric"
                       placeholder="00000-000"
@@ -300,7 +409,7 @@ export function RequestModal({
                       onChange={(event) => update('cep', maskCep(event.target.value))}
                     />
                     <div className="sm:col-span-2">
-                      <Field
+                      <TextField
                         label="Nome do estabelecimento"
                         placeholder="Nome fantasia"
                         value={form.business}
@@ -308,6 +417,56 @@ export function RequestModal({
                       />
                     </div>
                   </div>
+
+                  {cnpjLookup.status === 'loading' ? (
+                    <div className="text-muted flex items-center gap-2.5 rounded-[10px] border border-slate-200 bg-slate-50 px-4 py-3 text-[13px]">
+                      <Loader2 className="text-brand-600 size-4 animate-spin" />
+                      Consultando CNPJ na base pública...
+                    </div>
+                  ) : null}
+
+                  {cnpjLookup.status === 'success' ? (
+                    <div
+                      className={cn(
+                        'space-y-2 rounded-[10px] border px-4 py-3',
+                        cnpjLookup.company.ativa
+                          ? 'border-emerald-200 bg-emerald-50/70'
+                          : 'border-amber-200 bg-amber-50/70',
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase',
+                            cnpjLookup.company.ativa
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-amber-100 text-amber-900',
+                          )}
+                        >
+                          {cnpjLookup.company.ativa ? (
+                            <CheckCircle2 className="size-3.5" />
+                          ) : (
+                            <AlertCircle className="size-3.5" />
+                          )}
+                          {cnpjLookup.company.situacao || 'Situação não informada'}
+                        </span>
+                        <span className="text-ink min-w-0 truncate text-[13px] font-bold">
+                          {cnpjLookup.company.razaoSocial}
+                        </span>
+                      </div>
+                      <p className="text-muted text-[11px] leading-relaxed">
+                        Dados preenchidos automaticamente com base no CNPJ. Confira e ajuste se
+                        necessário.
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {cnpjLookup.status === 'error' ? (
+                    <div className="flex items-start gap-2.5 rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
+                      <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                      <span>{cnpjLookup.message} Preencha os campos manualmente.</span>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -319,45 +478,45 @@ export function RequestModal({
                   </p>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="sm:col-span-2">
-                      <Field
+                      <TextField
                         label="Rua / Avenida"
                         value={form.street}
                         onChange={(event) => update('street', event.target.value)}
                       />
                     </div>
-                    <Field
+                    <TextField
                       label="Número"
                       value={form.number}
                       onChange={(event) => update('number', event.target.value)}
                     />
-                    <Field
+                    <TextField
                       label="Complemento"
                       value={form.complement}
                       onChange={(event) => update('complement', event.target.value)}
                     />
-                    <Field
+                    <TextField
                       label="Bairro"
                       value={form.district}
                       onChange={(event) => update('district', event.target.value)}
                     />
-                    <Field
+                    <TextField
                       label="Cidade"
                       value={form.city}
                       onChange={(event) => update('city', event.target.value)}
                     />
-                    <Field
+                    <TextField
                       label="Estado (UF)"
                       maxLength={2}
                       value={form.uf}
                       onChange={(event) => update('uf', event.target.value.toUpperCase())}
                     />
-                    <Field
+                    <TextField
                       label="E-mail"
                       type="email"
                       value={form.email}
                       onChange={(event) => update('email', event.target.value)}
                     />
-                    <Field
+                    <TextField
                       label="Celular / WhatsApp"
                       inputMode="tel"
                       placeholder="(00) 00000-0000"
@@ -435,7 +594,7 @@ export function RequestModal({
                       placeholder="Selecione"
                     />
                     <div className="sm:col-span-2">
-                      <Field
+                      <TextField
                         label="Observações"
                         placeholder="Conte mais sobre seu comércio (opcional)"
                         value={form.notes}

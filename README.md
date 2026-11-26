@@ -60,6 +60,19 @@ App em `http://localhost:5173`.
   atalho para o cadastro e WhatsApp.
 - Contatos/WhatsApp ficam em `src/lib/config.ts`.
 
+## Consulta de CNPJ
+
+No passo 1 do cadastro, ao completar um CNPJ válido, a BrasilAPI é consultada automaticamente
+(`src/lib/cnpj.ts`):
+
+- exibe a **situação cadastral** (ex.: ATIVA) e a razão social;
+- pré-preenche nome fantasia, CEP, endereço, cidade/UF, e-mail e telefone;
+- em erro (não encontrado, limite de consultas ou conexão), avisa e libera o preenchimento manual.
+
+A BrasilAPI (https://brasilapi.com.br) é pública, gratuita e com CORS liberado. Para produção, a
+recomendação é passar a consulta por um Worker nosso (cache + rate limit) — a função já isola o
+provedor para facilitar a troca.
+
 ## Mídias
 
 As imagens da referência já estão em **`src/assets/media/`** e são resolvidas automaticamente pelo
@@ -144,6 +157,7 @@ npm run deploy
 - [ ] Substituir as imagens ilustrativas pelas mídias oficiais, se houver
 - [ ] Otimizar `mesas-cadeiras.png`
 - [ ] Conectar o formulário ao endpoint real + Turnstile
+- [ ] Mover a consulta de CNPJ para um Worker com cache/rate limit
 - [ ] Chat/atendimento real (hoje é demonstração local)
 - [ ] Autenticação real do painel e API de dados
 - [ ] Ajustes finais de SEO/Open Graph
