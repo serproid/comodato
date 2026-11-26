@@ -19,6 +19,7 @@ import {
 } from 'react'
 import { equipments } from '@/content/equipments'
 import { openingHours, operationTypes, revenueRanges } from '@/content/site'
+import { Media } from '@/components/ui/Media'
 import { fetchAppDownloadInfo, type AppDownloadInfo } from '@/lib/appDownload'
 import { cn } from '@/lib/cn'
 import { lookupCnpj, type CnpjCompany } from '@/lib/cnpj'
@@ -26,7 +27,12 @@ import { appConfig, whatsappUrl } from '@/lib/config'
 import { findApprovedRegistration } from '@/lib/registration'
 import { submitEquipmentRequest, type EquipmentRequest } from '@/lib/requests'
 
-const stepTitles = ['Identificação', 'Dados do estabelecimento', 'Perfil comercial'] as const
+const stepTitles = [
+  'Identificação',
+  'Dados do estabelecimento',
+  'Perfil comercial',
+  'Comodato',
+] as const
 
 const processingSteps = [
   'Preparando o cadastro',
@@ -55,9 +61,32 @@ const emptyForm: EquipmentRequest = {
   revenue: '',
   hours: [],
   restriction: '',
-  equipment: '',
+  equipments: [],
   notes: '',
   consent: false,
+}
+
+const COMODATO_SLUGS = ['equip-2', 'cooler-mini']
+
+const comodatoOptions = equipments.filter((equipment) => COMODATO_SLUGS.includes(equipment.slug))
+
+function getInitialEquipments(initialEquipment?: string) {
+  if (!initialEquipment) return []
+
+  const exact = comodatoOptions.find((item) => item.name === initialEquipment)
+  if (exact) return [exact.name]
+
+  if (/geladeira/i.test(initialEquipment)) {
+    const fridge = comodatoOptions.find((item) => item.slug === 'equip-2')
+    return fridge ? [fridge.name] : []
+  }
+
+  if (/cooler/i.test(initialEquipment)) {
+    const cooler = comodatoOptions.find((item) => item.slug === 'cooler-mini')
+    return cooler ? [cooler.name] : []
+  }
+
+  return []
 }
 
 const digits = (value: string) => value.replace(/\D/g, '')
@@ -207,7 +236,7 @@ export function RequestModal({
   const [step, setStep] = useState(1)
   const [form, setForm] = useState<EquipmentRequest>(() => ({
     ...emptyForm,
-    equipment: initialEquipment ?? '',
+    equipments: getInitialEquipments(initialEquipment),
   }))
   const [error, setError] = useState('')
   const [submitFailed, setSubmitFailed] = useState(false)
@@ -300,6 +329,19 @@ export function RequestModal({
         : [...current.hours, hour],
     }))
     clearFieldErrors(['hours'])
+    if (error) setError('')
+  }
+
+  const toggleEquipment = (name: string) => {
+    setForm((current) => {
+      const selected = current.equipments.includes(name)
+      const selectedEquipments = selected
+        ? current.equipments.filter((item) => item !== name)
+        : [...current.equipments, name].slice(0, 2)
+
+      return { ...current, equipments: selectedEquipments }
+    })
+    clearFieldErrors(['equipments'])
     if (error) setError('')
   }
 
@@ -436,15 +478,24 @@ export function RequestModal({
       if (!form.revenue) errors.revenue = 'Selecione a faixa de faturamento.'
       if (form.hours.length === 0) errors.hours = 'Selecione pelo menos um horário.'
       if (!form.restriction) errors.restriction = 'Selecione uma opção.'
-      if (!form.equipment) errors.equipment = 'Selecione o equipamento de interesse.'
       if (!form.consent) errors.consent = 'Marque o consentimento para continuar.'
+    }
+
+    if (currentStep === 4) {
+      if (form.equipments.length === 0) {
+        errors.equipments = 'Selecione pelo menos um equipamento.'
+      }
     }
 
     const hasErrors = Object.keys(errors).length > 0
 
     return {
       errors,
-      message: hasErrors ? 'Preencha os campos destacados em vermelho para continuar.' : '',
+      message: hasErrors
+        ? currentStep === 4
+          ? 'Selecione pelo menos um equipamento para finalizar.'
+          : 'Preencha os campos destacados em vermelho para continuar.'
+        : '',
     }
   }
 
@@ -471,7 +522,7 @@ export function RequestModal({
     setError('')
     setFieldErrors({})
 
-    if (step < 3) {
+    if (step < 4) {
       setStep((current) => current + 1)
       return
     }
@@ -553,6 +604,11 @@ export function RequestModal({
               </p>
               <p className="mt-1 text-2xl font-bold">{result.protocol}</p>
             </div>
+            {!result.existing && form.equipments.length > 0 ? (
+              <p className="mt-2 text-center text-xs text-emerald-100">
+                Equipamento(s): {form.equipments.join(' + ')}
+              </p>
+            ) : null}
 
             <div className="mt-5 w-full max-w-sm rounded-2xl bg-white/10 p-4 text-left ring-1 ring-white/20">
               <div className="flex items-start gap-3">
@@ -698,13 +754,13 @@ export function RequestModal({
               ) : (
                 <form onSubmit={handleSubmit} noValidate>
                   <p className="text-ink text-sm font-bold">
-                    Etapa {step} de 3 — {stepTitles[step - 1]}
+                    Etapa {step} de 4 — {stepTitles[step - 1]}
                   </p>
 
                   <div className="my-4 h-1.5 overflow-hidden rounded-full bg-slate-100">
                     <div
                       className="bg-brand-600 h-full rounded-full transition-[width] duration-500"
-                      style={{ width: `${(step * 100) / 3}%` }}
+                      style={{ width: `${(step * 100) / 4}%` }}
                     />
                   </div>
 
@@ -977,16 +1033,6 @@ export function RequestModal({
                           />
                         </div>
                         <div className="sm:col-span-2">
-                          <SelectField
-                            label="Equipamento de interesse"
-                            value={form.equipment}
-                            onChange={(value) => update('equipment', value)}
-                            options={equipments.map((equipment) => equipment.name)}
-                            placeholder="Selecione"
-                            error={fieldErrors.equipment}
-                          />
-                        </div>
-                        <div className="sm:col-span-2">
                           <TextField
                             label="Observações"
                             placeholder="Conte mais sobre seu comércio (opcional)"
@@ -1023,6 +1069,84 @@ export function RequestModal({
                       <p className="text-muted text-xs leading-relaxed">
                         Referência de avaliação: faturamento bruto em torno de R$ 30 mil/mês. Esse
                         valor não garante aprovação nem causa reprovação automática.
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {step === 4 ? (
+                    <div className="modal-slide-enter space-y-4">
+                      <p className="text-muted text-sm leading-relaxed">
+                        Escolha até dois equipamentos para o comodato. Selecione um ou os dois.
+                      </p>
+
+                      <div
+                        role="group"
+                        aria-invalid={fieldErrors.equipments ? true : undefined}
+                        className={cn(
+                          'grid gap-3 sm:grid-cols-2',
+                          fieldErrors.equipments && 'rounded-2xl p-1 ring-2 ring-red-300',
+                        )}
+                      >
+                        {comodatoOptions.map((option) => {
+                          const selected = form.equipments.includes(option.name)
+
+                          return (
+                            <button
+                              key={option.slug}
+                              type="button"
+                              onClick={() => toggleEquipment(option.name)}
+                              aria-pressed={selected}
+                              className={cn(
+                                'overflow-hidden rounded-2xl border bg-white text-left transition-colors',
+                                selected
+                                  ? 'border-brand-600 ring-brand-600/20 ring-2'
+                                  : fieldErrors.equipments
+                                    ? 'border-red-300 hover:border-red-400'
+                                    : 'border-slate-200 hover:border-slate-300',
+                              )}
+                            >
+                              <div className="relative">
+                                <Media
+                                  slug={option.slug}
+                                  alt={`Imagem ilustrativa de ${option.name}`}
+                                  fit={option.contain ? 'contain' : 'cover'}
+                                  imageClassName={option.contain ? 'p-4' : undefined}
+                                  className={cn('aspect-[4/3]', option.contain && 'bg-white')}
+                                />
+                                {selected ? (
+                                  <span className="bg-brand-600 absolute top-2 right-2 flex size-7 items-center justify-center rounded-full text-white shadow-sm">
+                                    <Check className="size-4" />
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="p-4">
+                                <p className="text-ink text-sm font-semibold">{option.name}</p>
+                                <p className="text-muted mt-1 text-xs leading-relaxed">
+                                  {option.description}
+                                </p>
+                                <span
+                                  className={cn(
+                                    'mt-3 inline-flex items-center gap-1.5 text-[11px] font-bold',
+                                    selected ? 'text-brand-600' : 'text-slate-400',
+                                  )}
+                                >
+                                  {selected ? 'Selecionado' : 'Selecionar'}
+                                </span>
+                              </div>
+                            </button>
+                          )
+                        })}
+                      </div>
+
+                      {fieldErrors.equipments ? (
+                        <p className="text-[11px] font-semibold text-red-600">
+                          {fieldErrors.equipments}
+                        </p>
+                      ) : null}
+
+                      <p className="text-muted text-xs leading-relaxed">
+                        A disponibilidade e a aprovação do equipamento dependem da avaliação
+                        comercial.
                       </p>
                     </div>
                   ) : null}
@@ -1071,9 +1195,9 @@ export function RequestModal({
                       disabled={sending}
                       className="bg-brand-600 hover:bg-brand-700 h-[46px] rounded-full px-6 text-sm font-bold text-white transition-colors disabled:opacity-60"
                     >
-                      {step === 3 ? (
+                      {step === 4 ? (
                         <>
-                          Criar cadastro
+                          Finalizar cadastro
                           <Check className="size-4" />
                         </>
                       ) : (

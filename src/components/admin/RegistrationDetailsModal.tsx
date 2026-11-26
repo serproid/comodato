@@ -215,8 +215,12 @@ export function RegistrationDetailsModal({
               value={registration.restricao_entrega ? 'Sim' : 'Não'}
             />
             <DetailItem
-              label="Equipamento de interesse"
-              value={registration.equipamento_interesse}
+              label="Equipamentos selecionados"
+              value={
+                registration.equipamentos_selecionados?.length
+                  ? registration.equipamentos_selecionados.join(' + ')
+                  : registration.equipamento_interesse
+              }
             />
             <DetailItem label="Observações" value={registration.observacoes} wide />
           </DetailSection>

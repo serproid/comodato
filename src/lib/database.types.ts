@@ -22,6 +22,7 @@ export type SolicitacaoRow = {
   horario_funcionamento: string
   restricao_entrega: boolean
   equipamento_interesse: string
+  equipamentos_selecionados: string[]
   observacoes: string | null
   aceite_privacidade: boolean
   status: string
@@ -53,6 +54,7 @@ export type SolicitacaoInsert = {
   horario_funcionamento: string
   restricao_entrega?: boolean
   equipamento_interesse: string
+  equipamentos_selecionados?: string[]
   observacoes?: string | null
   aceite_privacidade?: boolean
   status?: string

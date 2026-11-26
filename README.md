@@ -46,8 +46,8 @@ O painel é mobile-first (menu horizontal no mobile, sidebar no desktop):
 - **Cadastros** — lista paginada (20 por página) com busca e filtro executados no servidor. No
   mobile os registros viram cards; no desktop, tabela.
 - **Detalhes do cliente** — modal com CNPJ, razão social, situação cadastral, endereço completo,
-  contato, perfil comercial, equipamento, observações, protocolo e datas. O admin pode alterar o
-  status (`aprovado`, `em análise`, `reprovado`, `concluído`, `novo`).
+  contato, perfil comercial, equipamentos selecionados, observações, protocolo e datas. O admin pode
+  alterar o status (`aprovado`, `em análise`, `reprovado`, `concluído`, `novo`).
 - **Aplicativo** — configuração do link App Store/Play Store ou upload do APK no bucket privado.
 
 A leitura e a atualização usam o usuário autenticado com papel **admin** no Supabase. Sem Supabase
@@ -60,7 +60,7 @@ configurado, as páginas mostram um aviso e o login continua no modo demonstraç
 ## Auditoria e performance
 
 - **Busca**: coluna gerada `search_text` (nome, razão social, CNPJ, e-mail, cidade, telefones,
-  protocolo e equipamento) com índice **GIN/pg_trgm**, usada por ILIKE no servidor.
+  protocolo e equipamentos) com índice **GIN/pg_trgm**, usada por ILIKE no servidor.
 - **Paginação**: `range` de 20 itens com `count=exact`, ordenação estável por `created_at, id` e
   índices compostos `(created_at desc, id desc)` e `(status, created_at desc, id desc)`.
 - **Integridade**: índice único parcial garante **um cadastro aprovado por CNPJ**; constraints de
@@ -92,10 +92,15 @@ altera registros.
 8. CTA final + banner “Transforme seu ponto de venda”
 9. Rodapé
 
-- Todos os CTAs abrem o **cadastro em 3 etapas** (`src/components/request/`), com validação de
-  CNPJ/CEP/e-mail/telefone, seleção de equipamento e tela final com protocolo.
-- O passo 3 tem sequência de loading (“Preparando”, “Analisando”, “Verificando”, “Finalizando”) e
-  tela verde **Cadastro aprovado** com CTA para baixar o app. **Sem captcha.**
+- Todos os CTAs abrem o **cadastro em 4 etapas** (`src/components/request/`): identificação, dados
+  do estabelecimento, perfil comercial e escolha do comodato, com validação por campo e protocolo
+  final.
+- Na **etapa 4** o cliente escolhe até dois equipamentos para o comodato — **Geladeira vertical 2
+  portas** e **Cooler**, com imagens ilustrativas. A seleção fica em `equipamentos_selecionados`
+  (array) e também em `equipamento_interesse` (texto para exibição).
+- Após **Finalizar cadastro** começa a sequência de loading (“Preparando”, “Analisando”,
+  “Verificando”, “Finalizando”) e a tela verde **Cadastro aprovado** com o(s) equipamento(s), CTA
+  para baixar o app e fallback de suporte. **Sem captcha.**
 - A consulta de CNPJ tem **cache + rate limit** no cliente (2 s entre consultas e 10/min) e, antes
   de chamar a BrasilAPI, verifica no Supabase se o CNPJ já tem cadastro aprovado — nesse caso o
   cliente vai direto para a tela final com o aviso “Cadastro já aprovado”.
@@ -128,6 +133,8 @@ aprovado em `src/lib/registration.ts`.
      consulta de cadastro aprovado.
    - `20261126140000_auditoria_performance_seguranca.sql` — pg_trgm, índices, constraints, RPC de
      cadastro, estatísticas e RLS por papel admin.
+   - `20261126150000_escolha_comodato.sql` — coluna `equipamentos_selecionados`, limite de dois
+     equipamentos e RPC de cadastro atualizada.
 3. Configure o Supabase no build. Neste projeto, o `.env.production` já contém a URL e a
    **publishable key** públicas do projeto. Para outro ambiente, use `.env.local`/variáveis da
    Cloudflare:
@@ -294,7 +301,7 @@ npm run deploy
 
 ## Pendências antes de produção
 
-- [x] Configurar Supabase, aplicar as três migrations e testar RLS
+- [x] Configurar Supabase, aplicar as quatro migrations e testar RLS
 - [x] Criar usuário admin com papel `admin`, desativar signups e publicar a Edge Function
 - [ ] Configurar o link/APK do aplicativo em **Aplicativo** no painel
 - [ ] Fazer o deploy do novo build na Cloudflare e configurar o domínio de dev

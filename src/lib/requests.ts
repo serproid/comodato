@@ -18,7 +18,7 @@ export type EquipmentRequest = {
   revenue: string
   hours: string[]
   restriction: string
-  equipment: string
+  equipments: string[]
   notes: string
   consent: boolean
 }
@@ -75,7 +75,8 @@ export async function submitEquipmentRequest(request: EquipmentRequest): Promise
     faixa_faturamento: request.revenue,
     horario_funcionamento: request.hours.join('; '),
     restricao_entrega: request.restriction === 'Sim',
-    equipamento_interesse: request.equipment,
+    equipamento_interesse: request.equipments.join('; '),
+    equipamentos_selecionados: request.equipments,
     observacoes: request.notes.trim() || null,
     aceite_privacidade: request.consent,
   }
