@@ -66,27 +66,11 @@ const emptyForm: EquipmentRequest = {
   consent: false,
 }
 
-const COMODATO_SLUGS = ['equip-2', 'cooler-mini']
-
-const comodatoOptions = equipments.filter((equipment) => COMODATO_SLUGS.includes(equipment.slug))
-
 function getInitialEquipments(initialEquipment?: string) {
   if (!initialEquipment) return []
 
-  const exact = comodatoOptions.find((item) => item.name === initialEquipment)
-  if (exact) return [exact.name]
-
-  if (/geladeira/i.test(initialEquipment)) {
-    const fridge = comodatoOptions.find((item) => item.slug === 'equip-2')
-    return fridge ? [fridge.name] : []
-  }
-
-  if (/cooler/i.test(initialEquipment)) {
-    const cooler = comodatoOptions.find((item) => item.slug === 'cooler-mini')
-    return cooler ? [cooler.name] : []
-  }
-
-  return []
+  const exact = equipments.find((item) => item.name === initialEquipment)
+  return exact ? [exact.name] : []
 }
 
 const digits = (value: string) => value.replace(/\D/g, '')
@@ -334,12 +318,16 @@ export function RequestModal({
 
   const toggleEquipment = (name: string) => {
     setForm((current) => {
-      const selected = current.equipments.includes(name)
-      const selectedEquipments = selected
-        ? current.equipments.filter((item) => item !== name)
-        : [...current.equipments, name].slice(0, 2)
+      if (current.equipments.includes(name)) {
+        return {
+          ...current,
+          equipments: current.equipments.filter((item) => item !== name),
+        }
+      }
 
-      return { ...current, equipments: selectedEquipments }
+      if (current.equipments.length >= 2) return current
+
+      return { ...current, equipments: [...current.equipments, name] }
     })
     clearFieldErrors(['equipments'])
     if (error) setError('')
@@ -1075,20 +1063,35 @@ export function RequestModal({
 
                   {step === 4 ? (
                     <div className="modal-slide-enter space-y-4">
-                      <p className="text-muted text-sm leading-relaxed">
-                        Escolha até dois equipamentos para o comodato. Selecione um ou os dois.
-                      </p>
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="text-muted text-sm leading-relaxed">
+                          Escolha até dois equipamentos para o comodato. Toque para selecionar e
+                          desmarcar.
+                        </p>
+                        <span
+                          className={cn(
+                            'shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold',
+                            form.equipments.length >= 2
+                              ? 'bg-brand-50 text-brand-700'
+                              : 'bg-slate-100 text-slate-500',
+                          )}
+                        >
+                          {form.equipments.length}/2
+                        </span>
+                      </div>
 
                       <div
                         role="group"
                         aria-invalid={fieldErrors.equipments ? true : undefined}
                         className={cn(
-                          'grid gap-3 sm:grid-cols-2',
+                          'grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3',
                           fieldErrors.equipments && 'rounded-2xl p-1 ring-2 ring-red-300',
                         )}
                       >
-                        {comodatoOptions.map((option) => {
+                        {equipments.map((option) => {
                           const selected = form.equipments.includes(option.name)
+                          const atLimit = form.equipments.length >= 2
+                          const disabled = atLimit && !selected
 
                           return (
                             <button
@@ -1096,8 +1099,9 @@ export function RequestModal({
                               type="button"
                               onClick={() => toggleEquipment(option.name)}
                               aria-pressed={selected}
+                              disabled={disabled}
                               className={cn(
-                                'overflow-hidden rounded-2xl border bg-white text-left transition-colors',
+                                'flex flex-col overflow-hidden rounded-2xl border bg-white text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60',
                                 selected
                                   ? 'border-brand-600 ring-brand-600/20 ring-2'
                                   : fieldErrors.equipments
@@ -1109,24 +1113,26 @@ export function RequestModal({
                                 <Media
                                   slug={option.slug}
                                   alt={`Imagem ilustrativa de ${option.name}`}
-                                  fit={option.contain ? 'contain' : 'cover'}
-                                  imageClassName={option.contain ? 'p-4' : undefined}
-                                  className={cn('aspect-[4/3]', option.contain && 'bg-white')}
+                                  fit="contain"
+                                  imageClassName="p-2"
+                                  className="aspect-[4/3] bg-white"
                                 />
                                 {selected ? (
-                                  <span className="bg-brand-600 absolute top-2 right-2 flex size-7 items-center justify-center rounded-full text-white shadow-sm">
-                                    <Check className="size-4" />
+                                  <span className="bg-brand-600 absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full text-white shadow-sm sm:top-2 sm:right-2 sm:size-7">
+                                    <Check className="size-3.5 sm:size-4" />
                                   </span>
                                 ) : null}
                               </div>
-                              <div className="p-4">
-                                <p className="text-ink text-sm font-semibold">{option.name}</p>
-                                <p className="text-muted mt-1 text-xs leading-relaxed">
+                              <div className="flex flex-1 flex-col p-2.5 sm:p-3">
+                                <p className="text-ink text-[13px] leading-snug font-semibold sm:text-sm">
+                                  {option.name}
+                                </p>
+                                <p className="text-muted mt-1 line-clamp-2 text-[11px] leading-relaxed">
                                   {option.description}
                                 </p>
                                 <span
                                   className={cn(
-                                    'mt-3 inline-flex items-center gap-1.5 text-[11px] font-bold',
+                                    'mt-auto pt-2 text-[10px] font-bold sm:text-[11px]',
                                     selected ? 'text-brand-600' : 'text-slate-400',
                                   )}
                                 >
@@ -1137,6 +1143,12 @@ export function RequestModal({
                           )
                         })}
                       </div>
+
+                      {form.equipments.length >= 2 ? (
+                        <p className="text-[11px] font-semibold text-amber-700">
+                          Limite de 2 equipamentos. Desmarque um para escolher outro.
+                        </p>
+                      ) : null}
 
                       {fieldErrors.equipments ? (
                         <p className="text-[11px] font-semibold text-red-600">

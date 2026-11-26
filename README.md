@@ -95,9 +95,10 @@ altera registros.
 - Todos os CTAs abrem o **cadastro em 4 etapas** (`src/components/request/`): identificação, dados
   do estabelecimento, perfil comercial e escolha do comodato, com validação por campo e protocolo
   final.
-- Na **etapa 4** o cliente escolhe até dois equipamentos para o comodato — **Geladeira vertical 2
-  portas** e **Cooler**, com imagens ilustrativas. A seleção fica em `equipamentos_selecionados`
-  (array) e também em `equipamento_interesse` (texto para exibição).
+- Na **etapa 4** o cliente escolhe até **dois** equipamentos entre os 9 do catálogo (geladeiras,
+  balcões, expositores, cooler, post-mix e mesas/cadeiras), com imagens, contador e limite visual.
+  A seleção fica em `equipamentos_selecionados` (array) e também em `equipamento_interesse` (texto
+  para exibição).
 - Após **Finalizar cadastro** começa a sequência de loading (“Preparando”, “Analisando”,
   “Verificando”, “Finalizando”) e a tela verde **Cadastro aprovado** com o(s) equipamento(s), CTA
   para baixar o app e fallback de suporte. **Sem captcha.**
@@ -134,7 +135,9 @@ aprovado em `src/lib/registration.ts`.
    - `20261126140000_auditoria_performance_seguranca.sql` — pg_trgm, índices, constraints, RPC de
      cadastro, estatísticas e RLS por papel admin.
    - `20261126150000_escolha_comodato.sql` — coluna `equipamentos_selecionados`, limite de dois
-     equipamentos e RPC de cadastro atualizada.
+     equipamentos e primeira versão da RPC de cadastro atualizada.
+   - `20261126160000_todos_equipamentos_comodato.sql` — lista completa dos 9 equipamentos na RPC,
+     mantendo o limite de dois por cadastro.
 3. Configure o Supabase no build. Neste projeto, o `.env.production` já contém a URL e a
    **publishable key** públicas do projeto. Para outro ambiente, use `.env.local`/variáveis da
    Cloudflare:
@@ -301,7 +304,7 @@ npm run deploy
 
 ## Pendências antes de produção
 
-- [x] Configurar Supabase, aplicar as quatro migrations e testar RLS
+- [x] Configurar Supabase, aplicar as cinco migrations e testar RLS
 - [x] Criar usuário admin com papel `admin`, desativar signups e publicar a Edge Function
 - [ ] Configurar o link/APK do aplicativo em **Aplicativo** no painel
 - [ ] Fazer o deploy do novo build na Cloudflare e configurar o domínio de dev
