@@ -1,0 +1,500 @@
+import { Check, ShieldCheck, X } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Field } from '@/components/ui/Field'
+import { equipments } from '@/content/equipments'
+import { openingHours, operationTypes, revenueRanges } from '@/content/site'
+import { cn } from '@/lib/cn'
+import { submitEquipmentRequest, type EquipmentRequest } from '@/lib/requests'
+
+const stepTitles = ['Identificação', 'Dados do estabelecimento', 'Perfil comercial'] as const
+
+const emptyForm: EquipmentRequest = {
+  cnpj: '',
+  cep: '',
+  business: '',
+  street: '',
+  number: '',
+  complement: '',
+  district: '',
+  city: '',
+  uf: '',
+  email: '',
+  phone: '',
+  operation: '',
+  revenue: '',
+  hours: [],
+  restriction: '',
+  equipment: '',
+  notes: '',
+  consent: false,
+}
+
+const digits = (value: string) => value.replace(/\D/g, '')
+
+function maskCnpj(value: string) {
+  return digits(value)
+    .slice(0, 14)
+    .replace(/^(\d{2})(\d)/, '$1.$2')
+    .replace(/^(\d{2}\.\d{3})(\d)/, '$1.$2')
+    .replace(/^(\d{2}\.\d{3}\.\d{3})(\d)/, '$1/$2')
+    .replace(/^(\d{2}\.\d{3}\.\d{3}\/\d{4})(\d)/, '$1-$2')
+}
+
+function maskCep(value: string) {
+  return digits(value)
+    .slice(0, 8)
+    .replace(/^(\d{5})(\d)/, '$1-$2')
+}
+
+function maskPhone(value: string) {
+  const d = digits(value).slice(0, 11)
+  if (d.length <= 10) {
+    return d.replace(/^(\d{2})(\d)/, '($1) $2').replace(/^\((\d{2})\) (\d{4})(\d)/, '($1) $2-$3')
+  }
+  return d.replace(/^(\d{2})(\d)/, '($1) $2').replace(/^\((\d{2})\) (\d{5})(\d)/, '($1) $2-$3')
+}
+
+function validCnpj(value: string) {
+  const cnpj = digits(value)
+  if (cnpj.length !== 14 || /^(\d)\1+$/.test(cnpj)) return false
+
+  for (let position = 12; position < 14; position++) {
+    let sum = 0
+    let weight = position === 12 ? 5 : 6
+    for (let index = 0; index < position; index++) {
+      sum += Number(cnpj[index]) * weight
+      weight = weight === 2 ? 9 : weight - 1
+    }
+    const digit = sum % 11 < 2 ? 0 : 11 - (sum % 11)
+    if (digit !== Number(cnpj[position])) return false
+  }
+
+  return true
+}
+
+const inputClass =
+  'h-[47px] w-full rounded-[10px] border border-slate-300 bg-white px-3.5 text-sm text-ink placeholder:text-slate-400 focus:border-brand-600 focus:ring-4 focus:ring-brand-600/15 focus:outline-none'
+
+const selectClass = cn(inputClass, 'appearance-none')
+
+function SelectField({
+  label,
+  value,
+  onChange,
+  options,
+  placeholder,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  options: readonly string[]
+  placeholder: string
+}) {
+  return (
+    <label className="text-ink flex flex-col gap-1.5 text-[13px] font-bold">
+      {label}
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={selectClass}
+      >
+        <option value="">{placeholder}</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+export function RequestModal({
+  initialEquipment,
+  onClose,
+}: {
+  initialEquipment?: string
+  onClose: () => void
+}) {
+  const [step, setStep] = useState(1)
+  const [form, setForm] = useState<EquipmentRequest>(() => ({
+    ...emptyForm,
+    equipment: initialEquipment ?? '',
+  }))
+  const [error, setError] = useState('')
+  const [sending, setSending] = useState(false)
+  const [protocol, setProtocol] = useState<string | null>(null)
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [onClose])
+
+  const update = <Key extends keyof EquipmentRequest>(key: Key, value: EquipmentRequest[Key]) => {
+    setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  const toggleHour = (hour: string) => {
+    setForm((current) => ({
+      ...current,
+      hours: current.hours.includes(hour)
+        ? current.hours.filter((item) => item !== hour)
+        : [...current.hours, hour],
+    }))
+  }
+
+  function validate(currentStep: number) {
+    if (currentStep === 1) {
+      if (!validCnpj(form.cnpj)) return 'Informe um CNPJ com dígitos verificadores válidos.'
+      if (digits(form.cep).length !== 8) return 'Informe um CEP de 8 dígitos.'
+      if (!form.business.trim()) return 'Informe o nome do estabelecimento.'
+    }
+
+    if (currentStep === 2) {
+      const required = [
+        form.street,
+        form.number,
+        form.district,
+        form.city,
+        form.uf,
+        form.email,
+        form.phone,
+        form.operation,
+      ]
+      if (required.some((value) => !value.trim())) {
+        return 'Preencha os campos obrigatórios do estabelecimento.'
+      }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) return 'Informe um e-mail válido.'
+      if (digits(form.phone).length < 10) return 'Informe um telefone válido com DDD.'
+    }
+
+    if (currentStep === 3) {
+      if (!form.revenue || !form.restriction || !form.equipment || form.hours.length === 0) {
+        return 'Preencha faturamento, horários, restrição e equipamento.'
+      }
+      if (!form.consent) return 'É necessário autorizar o contato sobre a solicitação.'
+    }
+
+    return ''
+  }
+
+  async function handleNext() {
+    if (sending) return
+
+    const message = validate(step)
+    if (message) {
+      setError(message)
+      return
+    }
+
+    setError('')
+
+    if (step < 3) {
+      setStep((current) => current + 1)
+      return
+    }
+
+    setSending(true)
+    try {
+      const result = await submitEquipmentRequest(form)
+      setProtocol(result.protocol)
+    } catch {
+      setError('Não foi possível enviar a solicitação. Tente novamente.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void handleNext()
+  }
+
+  return (
+    <div
+      className="bg-wine-950/60 fixed inset-0 z-50 flex items-end justify-center backdrop-blur-sm sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="request-title"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div className="flex max-h-[96dvh] w-full max-w-[850px] flex-col overflow-hidden rounded-t-[22px] bg-white shadow-[0_20px_90px_rgba(0,0,0,0.32)] sm:rounded-3xl">
+        <div className="bg-brand-600 flex items-center justify-between gap-4 px-5 py-4 text-white sm:px-7 sm:py-5">
+          <h2 id="request-title" className="text-xl font-semibold sm:text-2xl">
+            Cadastro do estabelecimento
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar cadastro"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/20 transition-colors hover:bg-white/30"
+          >
+            <X className="size-5" />
+          </button>
+        </div>
+
+        <div className="overflow-y-auto p-5 sm:p-7">
+          {protocol ? (
+            <div className="py-6 text-center">
+              <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                <Check className="size-7" />
+              </span>
+              <h3 className="text-brand-600 mt-5 text-2xl font-semibold">Solicitação recebida!</h3>
+              <p className="text-muted mx-auto mt-2 max-w-md text-sm leading-relaxed">
+                Seu protocolo é <strong className="text-ink">{protocol}</strong>. Guarde este número
+                para acompanhamento. A equipe comercial entrará em contato.
+              </p>
+              <button
+                type="button"
+                onClick={onClose}
+                className="bg-brand-600 hover:bg-brand-700 mt-6 h-[46px] rounded-full px-6 text-sm font-bold text-white transition-colors"
+              >
+                Concluir
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} noValidate>
+              <p className="text-ink text-sm font-bold">
+                Etapa {step} de 3 — {stepTitles[step - 1]}
+              </p>
+
+              <div className="my-4 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="bg-brand-600 h-full rounded-full transition-[width] duration-500"
+                  style={{ width: `${(step * 100) / 3}%` }}
+                />
+              </div>
+
+              {step === 1 ? (
+                <div className="modal-slide-enter space-y-4">
+                  <p className="rounded-[9px] bg-[#e3f0ff] p-4 text-[13px] leading-relaxed text-[#21496b]">
+                    Informe o CNPJ e o CEP do estabelecimento. A validação verifica o formato e os
+                    dígitos do CNPJ, sem consultar a Receita Federal.
+                  </p>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field
+                      label="CNPJ"
+                      inputMode="numeric"
+                      placeholder="00.000.000/0000-00"
+                      value={form.cnpj}
+                      onChange={(event) => update('cnpj', maskCnpj(event.target.value))}
+                    />
+                    <Field
+                      label="CEP"
+                      inputMode="numeric"
+                      placeholder="00000-000"
+                      value={form.cep}
+                      onChange={(event) => update('cep', maskCep(event.target.value))}
+                    />
+                    <div className="sm:col-span-2">
+                      <Field
+                        label="Nome do estabelecimento"
+                        placeholder="Nome fantasia"
+                        value={form.business}
+                        onChange={(event) => update('business', event.target.value)}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              {step === 2 ? (
+                <div className="modal-slide-enter space-y-4">
+                  <p className="rounded-[9px] bg-[#e3f0ff] p-4 text-[13px] leading-relaxed text-[#21496b]">
+                    O endereço informado deve corresponder ao endereço cadastral do estabelecimento.
+                    A conferência documental será feita pela equipe.
+                  </p>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <Field
+                        label="Rua / Avenida"
+                        value={form.street}
+                        onChange={(event) => update('street', event.target.value)}
+                      />
+                    </div>
+                    <Field
+                      label="Número"
+                      value={form.number}
+                      onChange={(event) => update('number', event.target.value)}
+                    />
+                    <Field
+                      label="Complemento"
+                      value={form.complement}
+                      onChange={(event) => update('complement', event.target.value)}
+                    />
+                    <Field
+                      label="Bairro"
+                      value={form.district}
+                      onChange={(event) => update('district', event.target.value)}
+                    />
+                    <Field
+                      label="Cidade"
+                      value={form.city}
+                      onChange={(event) => update('city', event.target.value)}
+                    />
+                    <Field
+                      label="Estado (UF)"
+                      maxLength={2}
+                      value={form.uf}
+                      onChange={(event) => update('uf', event.target.value.toUpperCase())}
+                    />
+                    <Field
+                      label="E-mail"
+                      type="email"
+                      value={form.email}
+                      onChange={(event) => update('email', event.target.value)}
+                    />
+                    <Field
+                      label="Celular / WhatsApp"
+                      inputMode="tel"
+                      placeholder="(00) 00000-0000"
+                      value={form.phone}
+                      onChange={(event) => update('phone', maskPhone(event.target.value))}
+                    />
+                    <div className="sm:col-span-2">
+                      <SelectField
+                        label="Seu estabelecimento está aberto para?"
+                        value={form.operation}
+                        onChange={(value) => update('operation', value)}
+                        options={operationTypes}
+                        placeholder="Selecione"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              {step === 3 ? (
+                <div className="modal-slide-enter space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <SelectField
+                        label="Faturamento bruto médio mensal"
+                        value={form.revenue}
+                        onChange={(value) => update('revenue', value)}
+                        options={revenueRanges}
+                        placeholder="Selecione a faixa"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <p className="text-ink mb-1.5 text-[13px] font-bold">
+                        Horário(s) de funcionamento
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {openingHours.map((hour) => {
+                          const checked = form.hours.includes(hour)
+                          return (
+                            <label
+                              key={hour}
+                              className={cn(
+                                'flex cursor-pointer items-center gap-2 rounded-[10px] border px-3.5 py-2.5 text-[13px] transition-colors',
+                                checked
+                                  ? 'border-brand-600 bg-brand-50 text-brand-700'
+                                  : 'text-ink border-slate-300 hover:bg-slate-50',
+                              )}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleHour(hour)}
+                                className="accent-brand-600"
+                              />
+                              {hour}
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    <SelectField
+                      label="Restrição para entregas segunda ou sábado?"
+                      value={form.restriction}
+                      onChange={(value) => update('restriction', value)}
+                      options={['Sim', 'Não']}
+                      placeholder="Selecione"
+                    />
+                    <SelectField
+                      label="Equipamento de interesse"
+                      value={form.equipment}
+                      onChange={(value) => update('equipment', value)}
+                      options={equipments.map((equipment) => equipment.name)}
+                      placeholder="Selecione"
+                    />
+                    <div className="sm:col-span-2">
+                      <Field
+                        label="Observações"
+                        placeholder="Conte mais sobre seu comércio (opcional)"
+                        value={form.notes}
+                        onChange={(event) => update('notes', event.target.value)}
+                      />
+                    </div>
+
+                    <label className="text-muted flex items-start gap-2.5 text-[13px] leading-relaxed sm:col-span-2">
+                      <input
+                        type="checkbox"
+                        checked={form.consent}
+                        onChange={(event) => update('consent', event.target.checked)}
+                        className="accent-brand-600 mt-0.5"
+                      />
+                      Autorizo o uso dos dados informados para contato sobre esta solicitação
+                      comercial.
+                    </label>
+
+                    <div className="sm:col-span-2">
+                      <div className="text-muted flex items-center gap-3 rounded-[10px] border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs leading-relaxed">
+                        <ShieldCheck className="text-wine-800 size-5 shrink-0" />
+                        Verificação de segurança (Turnstile) será integrada ao endpoint real antes
+                        do envio definitivo.
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-muted text-xs leading-relaxed">
+                    Referência de avaliação: faturamento bruto em torno de R$ 30 mil/mês. Esse valor
+                    não garante aprovação nem causa reprovação automática.
+                  </p>
+                </div>
+              ) : null}
+
+              {error ? <p className="text-brand-700 mt-4 text-[13px] font-bold">{error}</p> : null}
+
+              <div className="mt-6 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setStep((current) => Math.max(1, current - 1))}
+                  className={cn(
+                    'text-ink h-[46px] rounded-full border border-slate-300 bg-white px-5 text-sm font-bold transition-colors hover:bg-slate-50',
+                    step === 1 && 'invisible',
+                  )}
+                >
+                  ← Voltar
+                </button>
+                <button
+                  type="submit"
+                  disabled={sending}
+                  className="bg-brand-600 hover:bg-brand-700 h-[46px] rounded-full px-6 text-sm font-bold text-white transition-colors disabled:opacity-60"
+                >
+                  {sending ? 'Enviando...' : step === 3 ? 'Finalizar cadastro ✓' : 'Continuar →'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

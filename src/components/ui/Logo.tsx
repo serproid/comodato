@@ -1,21 +1,50 @@
 import { Link } from 'react-router-dom'
-import { appConfig } from '@/lib/config'
+import { getMedia } from '@/content/media'
 import { cn } from '@/lib/cn'
 
-export function Logo({ to = '/', className }: { to?: string; className?: string }) {
+type LogoProps = {
+  to?: string
+  tone?: 'dark' | 'light'
+  className?: string
+}
+
+export function Logo({ to = '/', tone = 'dark', className }: LogoProps) {
+  const logo = getMedia('logo')
+
+  if (logo) {
+    return (
+      <Link
+        to={to}
+        className={cn('inline-flex items-center', className)}
+        aria-label="Solar Comodatos"
+      >
+        <img src={logo} alt="Solar Comodatos" className="h-11 w-auto" />
+      </Link>
+    )
+  }
+
   return (
-    <Link to={to} className={cn('group inline-flex items-center gap-2.5', className)}>
-      <span className="bg-brand-600 flex size-9 items-center justify-center rounded-xl text-white shadow-sm">
-        <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden="true">
-          <path
-            d="M16 8a5.5 5.5 0 1 0 0 8"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-          />
-        </svg>
+    <Link
+      to={to}
+      className={cn('inline-flex flex-col items-center leading-none', className)}
+      aria-label="Coca-Cola — Equipamentos em comodato"
+    >
+      <span
+        className={cn(
+          'font-serif text-[29px] font-bold tracking-[-0.06em] italic sm:text-[33px] lg:text-[36px]',
+          tone === 'light' ? 'text-white' : 'text-brand-600',
+        )}
+      >
+        Coca-Cola
       </span>
-      <span className="text-lg font-semibold tracking-tight text-slate-900">{appConfig.name}</span>
+      <span
+        className={cn(
+          'mt-1.5 text-[7px] font-bold tracking-[0.2em] uppercase sm:text-[8px]',
+          tone === 'light' ? 'text-white/85' : 'text-wine-900',
+        )}
+      >
+        Equipamentos em comodato
+      </span>
     </Link>
   )
 }
