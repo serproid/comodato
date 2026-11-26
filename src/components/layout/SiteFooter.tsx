@@ -1,9 +1,10 @@
+import { MessageCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { buttonStyles } from '@/components/ui/buttonStyles'
 import { Container } from '@/components/ui/Container'
 import { Logo } from '@/components/ui/Logo'
 import { useRequestModal } from '@/components/request/requestModalContext'
-import { appConfig } from '@/lib/config'
+import { appConfig, whatsappUrl } from '@/lib/config'
 
 const navLinks = [
   { label: 'Equipamentos', href: '#equipamentos' },
@@ -56,6 +57,19 @@ export function SiteFooter() {
             >
               Quero me cadastrar agora
             </button>
+
+            <div className="mt-5 border-t border-white/20 pt-4">
+              <p className="text-sm font-bold">Suporte</p>
+              <a
+                href={whatsappUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white/90 transition-colors hover:text-white"
+              >
+                <MessageCircle className="size-4 shrink-0" />
+                WhatsApp {appConfig.contact.supportPhone}
+              </a>
+            </div>
           </div>
         </div>
 

@@ -101,8 +101,20 @@ altera registros.
   cliente vai direto para a tela final com o aviso “Cadastro já aprovado”.
 - O envio grava no **Supabase** quando configurado; sem credenciais, usa um stub local (nada é
   gravado) para permitir testar o fluxo.
-- Todos os atalhos de contato (cards de atendimento, rodapé e botão flutuante) abrem o fluxo de
-  cadastro. Não há WhatsApp nem chat ativo nesta fase.
+- O fluxo comercial (cards, rodapé, botão flutuante e CTAs) abre o cadastro. O **suporte** fica no
+  WhatsApp +55 19 99850-5139, com link no rodapé, na central de atendimento e nas telas de erro de
+  cadastro/download. Não há chat em tempo real.
+- O formulário tem validação por campo (destaques em vermelho) e fallback de suporte se o envio
+  falhar ou o download do app não funcionar.
+
+## Suporte
+
+O WhatsApp de suporte é configurado em `src/lib/config.ts`:
+
+- número exibido: **+55 19 99850-5139**
+- link: `https://wa.me/5519998505139` com mensagem pronta (“Olá! Preciso de ajuda.”)
+- usado no rodapé, na central de atendimento, no erro de envio do cadastro e no card do aplicativo
+  na tela de aprovação. Se o download falhar, o cliente fala direto com o suporte.
 
 ## Supabase
 
@@ -289,7 +301,7 @@ npm run deploy
 - [ ] Rotacionar os tokens expostos (GitHub PAT e Supabase PAT) e trocar a senha demo do admin
 - [ ] CRUD de contratos/clientes no Supabase (telas legadas ainda são mock e estão fora do menu)
 - [ ] Mover a consulta de CNPJ para um Worker (hoje cache/rate limit no cliente)
-- [ ] Integrar WhatsApp/chat no futuro, se for desejado (hoje tudo vai para o cadastro)
+- [ ] Integrar chat em tempo real (o suporte por WhatsApp já está ativo)
 - [ ] Substituir as imagens ilustrativas pelas mídias oficiais, se houver
 - [ ] Otimizar `mesas-cadeiras.png`
 - [ ] Ajustes finais de SEO/Open Graph

@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Download,
   Loader2,
+  MessageCircle,
   Smartphone,
   X,
 } from 'lucide-react'
@@ -21,7 +22,7 @@ import { openingHours, operationTypes, revenueRanges } from '@/content/site'
 import { fetchAppDownloadInfo, type AppDownloadInfo } from '@/lib/appDownload'
 import { cn } from '@/lib/cn'
 import { lookupCnpj, type CnpjCompany } from '@/lib/cnpj'
-import { appConfig } from '@/lib/config'
+import { appConfig, whatsappUrl } from '@/lib/config'
 import { findApprovedRegistration } from '@/lib/registration'
 import { submitEquipmentRequest, type EquipmentRequest } from '@/lib/requests'
 
@@ -209,6 +210,7 @@ export function RequestModal({
     equipment: initialEquipment ?? '',
   }))
   const [error, setError] = useState('')
+  const [submitFailed, setSubmitFailed] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState<{ protocol: string; existing: boolean } | null>(null)
@@ -449,6 +451,8 @@ export function RequestModal({
   async function handleNext() {
     if (sending) return
 
+    setSubmitFailed(false)
+
     const { errors, message } = validate(step)
     setFieldErrors(errors)
 
@@ -492,6 +496,7 @@ export function RequestModal({
     } catch (submitError) {
       if (processRunRef.current === runId) {
         console.error('[solicitacao] falha ao enviar', submitError)
+        setSubmitFailed(true)
         setError('Não foi possível enviar a solicitação. Tente novamente.')
       }
     } finally {
@@ -594,6 +599,21 @@ export function RequestModal({
                   Disponível em breve na loja oficial.
                 </p>
               ) : null}
+
+              <a
+                href={whatsappUrl(
+                  `Olá! Preciso de ajuda para baixar o aplicativo. Protocolo: ${result.protocol}`,
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/30 px-4 text-xs font-bold text-white transition-colors hover:bg-white/10"
+              >
+                <MessageCircle className="size-4 shrink-0" />
+                Suporte no WhatsApp
+              </a>
+              <p className="mt-2 text-center text-[11px] text-emerald-100">
+                Se o download não funcionar, fale com o suporte: {appConfig.contact.supportPhone}
+              </p>
             </div>
 
             <p className="mt-4 text-xs text-emerald-100">
@@ -1012,7 +1032,22 @@ export function RequestModal({
                       role="alert"
                       className="mt-4 rounded-[10px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-semibold text-red-700"
                     >
-                      {error}
+                      <p>{error}</p>
+                      {submitFailed ? (
+                        <p className="mt-2 text-[12px] font-medium text-red-800">
+                          Se o problema continuar, fale com o suporte:{' '}
+                          <a
+                            href={whatsappUrl(
+                              `Olá! Preciso de ajuda com o cadastro.${form.cnpj ? ` CNPJ: ${form.cnpj}` : ''}`,
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-bold underline underline-offset-2"
+                          >
+                            WhatsApp {appConfig.contact.supportPhone}
+                          </a>
+                        </p>
+                      ) : null}
                     </div>
                   ) : null}
 

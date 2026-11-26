@@ -1,7 +1,8 @@
-import { ClipboardList, FileText, Headset } from 'lucide-react'
+import { ClipboardList, FileText, Headset, MessageCircle } from 'lucide-react'
 import { useRequestModal } from '@/components/request/requestModalContext'
 import { buttonStyles } from '@/components/ui/buttonStyles'
 import { Container } from '@/components/ui/Container'
+import { appConfig, whatsappUrl } from '@/lib/config'
 import { SectionHeading } from './SectionHeading'
 
 const channels = [
@@ -64,6 +65,24 @@ export function HelpCenter() {
               </button>
             </article>
           ))}
+        </div>
+
+        <div className="mt-8 flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:p-5">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Precisa de ajuda?</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+              Fale com o suporte pelo WhatsApp e a equipe ajuda no cadastro.
+            </p>
+          </div>
+          <a
+            href={whatsappUrl('Olá! Preciso de ajuda com o cadastro.')}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-emerald-50 px-4 text-sm font-bold text-emerald-700 transition-colors hover:bg-emerald-100"
+          >
+            <MessageCircle className="size-4 shrink-0" />
+            {appConfig.contact.supportPhone}
+          </a>
         </div>
       </Container>
     </section>
