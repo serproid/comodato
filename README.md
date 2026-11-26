@@ -53,10 +53,12 @@ App em `http://localhost:5173`.
 9. Rodapé
 
 - Todos os CTAs abrem o **cadastro em 3 etapas** (`src/components/request/`), com validação de
-  CNPJ/CEP/e-mail/telefone, seleção de equipamento e tela de sucesso com protocolo.
-- O passo 3 tem verificação visual (Turnstile simulado), sequência de loading (“Preparando”,
-  “Analisando”, “Verificando”, “Finalizando”) e tela verde **Cadastro aprovado** com CTA para baixar o
-  app oficial.
+  CNPJ/CEP/e-mail/telefone, seleção de equipamento e tela final com protocolo.
+- O passo 3 tem sequência de loading (“Preparando”, “Analisando”, “Verificando”, “Finalizando”) e
+  tela verde **Cadastro aprovado** com CTA para baixar o app. **Sem captcha.**
+- A consulta de CNPJ tem **cache + rate limit** no cliente (2 s entre consultas e 10/min) e, antes
+  de chamar a BrasilAPI, verifica no Supabase se o CNPJ já tem cadastro aprovado — nesse caso o
+  cliente vai direto para a tela final com o aviso “Cadastro já aprovado”.
 - O envio grava no **Supabase** quando configurado; sem credenciais, usa um stub local (nada é
   gravado) para permitir testar o fluxo.
 - Atendimento flutuante em `src/components/landing/SupportWidget.tsx`: chat de demonstração local,
@@ -65,12 +67,14 @@ App em `http://localhost:5173`.
 
 ## Supabase
 
-O client está em `src/lib/supabase.ts` e o envio em `src/lib/requests.ts`. Sem as variáveis de
-ambiente, o formulário continua funcionando com o stub local.
+O client está em `src/lib/supabase.ts`, o envio em `src/lib/requests.ts` e a checagem de cadastro
+aprovado em `src/lib/registration.ts`.
 
 1. Crie o projeto no Supabase.
-2. Aplique `supabase/migrations/20261126120000_create_solicitacoes.sql` (SQL Editor, CLI
-   `npx supabase db push` ou MCP).
+2. Aplique as migrations de `supabase/migrations/` (SQL Editor, CLI `npx supabase db push` ou MCP):
+   - `20261126120000_create_solicitacoes.sql` — cadastros da landing.
+   - `20261126130000_configuracoes_e_app.sql` — configurações, bucket `app-downloads` e RPC de
+     consulta de cadastro aprovado.
 3. Copie `.env.example` para `.env.local` e preencha:
 
    ```bash
@@ -78,24 +82,39 @@ ambiente, o formulário continua funcionando com o stub local.
    VITE_SUPABASE_ANON_KEY=sua-anon-key
    ```
 
-4. Reinicie o `npm run dev`.
+4. Crie o usuário do admin em **Authentication → Users** (email + senha). O login do painel usa
+   Supabase Auth quando configurado; sem credenciais, continua no modo demonstração.
+5. Reinicie o `npm run dev`.
 
 - Tabela `public.solicitacoes`: protocolo único, dados do CNPJ (razão social/situação), endereço,
-  contato, perfil comercial, status (`novo` por padrão), origem e timestamps.
-- RLS: `anon` apenas insere; `authenticated` lê/atualiza (restringir a um papel de admin depois).
+  contato, perfil comercial, status (`aprovado` pelo formulário), origem e timestamps.
+- Tabela `public.configuracoes`: fonte do app (`url` ou `file`), URL externa, caminho/nome do APK.
+- RLS: `anon` insere solicitações e lê `configuracoes`; `authenticated` lê/atualiza e gerencia o
+  bucket. Restrinja as policies a um papel de admin em produção.
 - Use somente a chave **anon** no navegador. Nunca exponha a `service_role` com prefixo `VITE_`.
-- O status no banco começa como `novo`; a tela verde é a simulação de UX até a validação/API real.
-- `turnstile_token` já existe na tabela, mas o widget é visual; integrar o Turnstile real antes de
-  abrir ao público.
-- Quando você enviar URL/chave (e o MCP), aplico a migration e gero os tipos oficiais com
+- O formulário grava `status = 'aprovado'` para manter o fluxo da tela verde; quando a análise
+  comercial entrar, ajuste o status inicial. O atalho **“cadastro já aprovado”** consulta esse
+  status via RPC antes de chamar a BrasilAPI.
+- Quando você enviar URL/chave (e o MCP), aplico as migrations e gero os tipos oficiais com
   `supabase gen types typescript`.
 
-## Finalização e app oficial
+## Aplicativo oficial (admin)
 
-Após o loading, a tela verde “Cadastro aprovado” exibe o protocolo e o CTA **Baixar o aplicativo
-oficial**, com a descrição de que o pedido é finalizado no app. Configure o destino em
-`VITE_APP_DOWNLOAD_URL` (App Store, Play Store ou página de download). Sem a variável, o botão fica
-desabilitado com “Disponível em breve na loja oficial”.
+A tela **Configurações → Aplicativo oficial** grava em `public.configuracoes`. O admin escolhe:
+
+- **Link externo** — App Store, Play Store ou qualquer URL; o botão da tela de aprovação abre
+  direto.
+- **Arquivo APK** — upload para o bucket privado `app-downloads`; o botão aponta para a Edge
+  Function `app-download`, que gera uma URL assinada (5 min) e redireciona.
+
+Nada de link fixo na Cloudflare. Para publicar a função:
+
+```bash
+npx supabase functions deploy app-download --no-verify-jwt
+```
+
+O `supabase/config.toml` já marca `verify_jwt = false` para essa função. Sem configuração salva, o
+botão na tela de aprovação fica desabilitado com “Disponível em breve na loja oficial”.
 
 ## Consulta de CNPJ
 
@@ -181,10 +200,11 @@ Tipografia: **DM Sans** no corpo e **Outfit** nos títulos (letter-spacing `-0.0
 3. Build command: `npm run build`
 4. Deploy command: `npx wrangler deploy`
 5. Variáveis de ambiente do build: `NODE_VERSION=22`, `VITE_SUPABASE_URL`,
-   `VITE_SUPABASE_ANON_KEY` e, se já tiver, `VITE_APP_DOWNLOAD_URL`
+   `VITE_SUPABASE_ANON_KEY`
 6. Em **Settings → Domains & Routes**, adicione o domínio/subdomínio de dev do cliente.
 
-> Variáveis `VITE_*` são embutidas no build. Se mudar alguma, rode um novo deploy.
+> Variáveis `VITE_*` são embutidas no build. Se mudar alguma, rode um novo deploy. A Edge Function
+> `app-download` é publicada separadamente no Supabase.
 
 ### Deploy manual
 
@@ -194,11 +214,11 @@ npm run deploy
 
 ## Pendências antes de produção
 
-- [ ] Configurar credenciais do Supabase (URL + anon key) e aplicar a migration
-- [ ] Configurar `VITE_APP_DOWNLOAD_URL` com o link oficial do app
-- [ ] Integrar o Turnstile real no passo 3 (hoje é visual)
-- [ ] Autenticação real do painel + CRUD no Supabase
-- [ ] Mover a consulta de CNPJ para um Worker com cache/rate limit
+- [ ] Configurar credenciais do Supabase (URL + anon key) e aplicar as duas migrations
+- [ ] Criar o usuário admin no Supabase Auth e publicar a Edge Function `app-download`
+- [ ] Aprovar/gerenciar as solicitações no admin (hoje o status fica `novo`)
+- [ ] CRUD real de clientes/contratos no Supabase (telas atuais são mock)
+- [ ] Mover o rate limit da consulta de CNPJ para um Worker (hoje é no cliente)
 - [ ] Chat/atendimento real (hoje é demonstração local)
 - [ ] Substituir as imagens ilustrativas pelas mídias oficiais, se houver
 - [ ] Otimizar `mesas-cadeiras.png`

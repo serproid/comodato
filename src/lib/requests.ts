@@ -1,4 +1,5 @@
 import type { SolicitacaoInsert } from '@/lib/database.types'
+import { isSupabaseConfigured, supabase } from '@/lib/supabase'
 
 export type EquipmentRequest = {
   cnpj: string
@@ -72,11 +73,11 @@ export async function submitEquipmentRequest(payload: EquipmentRequest): Promise
     equipamento_interesse: payload.equipment,
     observacoes: payload.notes.trim() || null,
     aceite_privacidade: payload.consent,
-    turnstile_token: null,
+    // Mantém coerência com a tela verde de aprovação. Ajuste quando houver
+    // uma análise comercial/validação real antes de aprovar.
+    status: 'aprovado',
     origem: 'site',
   }
-
-  const { isSupabaseConfigured, supabase } = await import('@/lib/supabase')
 
   if (!isSupabaseConfigured || !supabase) {
     await delay(700)

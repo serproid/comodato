@@ -24,7 +24,6 @@ export type SolicitacaoRow = {
   equipamento_interesse: string
   observacoes: string | null
   aceite_privacidade: boolean
-  turnstile_token: string | null
   status: string
   origem: string
   created_at: string
@@ -55,12 +54,35 @@ export type SolicitacaoInsert = {
   equipamento_interesse: string
   observacoes?: string | null
   aceite_privacidade?: boolean
-  turnstile_token?: string | null
   status?: string
   origem?: string
   created_at?: string
   updated_at?: string
 }
+
+export type ConfiguracaoRow = {
+  id: number
+  app_source: 'url' | 'file'
+  app_download_url: string | null
+  app_file_path: string | null
+  app_file_name: string | null
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type ConfiguracaoInsert = {
+  id?: number
+  app_source?: 'url' | 'file'
+  app_download_url?: string | null
+  app_file_path?: string | null
+  app_file_name?: string | null
+  updated_by?: string | null
+  created_at?: string
+  updated_at?: string
+}
+
+export type ConfiguracaoUpdate = Partial<Omit<ConfiguracaoRow, 'id' | 'created_at' | 'updated_at'>>
 
 export type Database = {
   public: {
@@ -71,9 +93,20 @@ export type Database = {
         Update: Partial<SolicitacaoInsert>
         Relationships: []
       }
+      configuracoes: {
+        Row: ConfiguracaoRow
+        Insert: ConfiguracaoInsert
+        Update: ConfiguracaoUpdate
+        Relationships: []
+      }
     }
     Views: { [_ in never]: never }
-    Functions: { [_ in never]: never }
+    Functions: {
+      consultar_cadastro_aprovado: {
+        Args: { p_cnpj: string }
+        Returns: { protocolo: string }[]
+      }
+    }
     Enums: { [_ in never]: never }
     CompositeTypes: { [_ in never]: never }
   }

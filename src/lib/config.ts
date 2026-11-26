@@ -12,7 +12,6 @@ export const appConfig = {
   },
   app: {
     name: 'Aplicativo oficial',
-    downloadUrl: import.meta.env.VITE_APP_DOWNLOAD_URL?.trim() ?? '',
     description: 'Para finalizar seu cadastro e fazer pedidos, continue pelo aplicativo oficial.',
   },
 } as const

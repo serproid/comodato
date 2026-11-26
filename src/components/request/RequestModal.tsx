@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  Cloud,
   Download,
   Loader2,
   Smartphone,
@@ -19,9 +18,11 @@ import {
 } from 'react'
 import { equipments } from '@/content/equipments'
 import { openingHours, operationTypes, revenueRanges } from '@/content/site'
+import { fetchAppDownloadInfo, type AppDownloadInfo } from '@/lib/appDownload'
 import { cn } from '@/lib/cn'
 import { lookupCnpj, type CnpjCompany } from '@/lib/cnpj'
 import { appConfig } from '@/lib/config'
+import { findApprovedRegistration } from '@/lib/registration'
 import { submitEquipmentRequest, type EquipmentRequest } from '@/lib/requests'
 
 const stepTitles = ['Identificação', 'Dados do estabelecimento', 'Perfil comercial'] as const
@@ -172,12 +173,12 @@ export function RequestModal({
   }))
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
-  const [protocol, setProtocol] = useState<string | null>(null)
+  const [result, setResult] = useState<{ protocol: string; existing: boolean } | null>(null)
   const [cnpjLookup, setCnpjLookup] = useState<CnpjLookupState>({ status: 'idle' })
-  const [humanVerified, setHumanVerified] = useState(false)
   const [processingStep, setProcessingStep] = useState(0)
+  const [appDownload, setAppDownload] = useState<AppDownloadInfo | null>(null)
   const lookupAbortRef = useRef<AbortController | null>(null)
-  const lastLookupRef = useRef('')
+  const lastCnpjRef = useRef('')
   const scrollRef = useRef<HTMLDivElement>(null)
   const processRunRef = useRef(0)
 
@@ -206,7 +207,28 @@ export function RequestModal({
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
-  }, [step, protocol, sending])
+  }, [step, result, sending])
+
+  useEffect(() => {
+    if (!result) return
+
+    let active = true
+
+    fetchAppDownloadInfo()
+      .then((info) => {
+        if (active) setAppDownload(info)
+      })
+      .catch((error) => {
+        console.error('[cadastro] falha ao carregar o link do aplicativo', error)
+        if (active) {
+          setAppDownload({ available: false, href: null, fileName: null, source: null })
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [result])
 
   const update = <Key extends keyof EquipmentRequest>(key: Key, value: EquipmentRequest[Key]) => {
     setForm((current) => ({ ...current, [key]: value }))
@@ -222,9 +244,6 @@ export function RequestModal({
   }
 
   async function runCnpjLookup(normalized: string) {
-    if (lastLookupRef.current === normalized) return
-
-    lastLookupRef.current = normalized
     lookupAbortRef.current?.abort()
 
     const controller = new AbortController()
@@ -263,27 +282,45 @@ export function RequestModal({
     }
   }
 
+  async function checkAndLookup(normalized: string) {
+    if (lastCnpjRef.current === normalized) return
+
+    lastCnpjRef.current = normalized
+    setCnpjLookup({ status: 'loading' })
+
+    try {
+      const existing = await findApprovedRegistration(normalized)
+
+      if (existing) {
+        setCnpjLookup({ status: 'idle' })
+        setResult({ protocol: existing.protocol, existing: true })
+        return
+      }
+    } catch (lookupError) {
+      console.error('[cadastro] falha ao verificar cadastro existente', lookupError)
+    }
+
+    await runCnpjLookup(normalized)
+  }
+
+  function resetCnpjLookup() {
+    lookupAbortRef.current?.abort()
+    lastCnpjRef.current = ''
+    if (cnpjLookup.status !== 'idle') setCnpjLookup({ status: 'idle' })
+  }
+
   function handleCnpjChange(value: string) {
     const masked = maskCnpj(value)
     update('cnpj', masked)
 
     const normalized = digits(masked)
 
-    if (normalized.length < 14) {
-      lookupAbortRef.current?.abort()
-      lastLookupRef.current = ''
-      if (cnpjLookup.status !== 'idle') setCnpjLookup({ status: 'idle' })
+    if (normalized.length < 14 || !validCnpj(normalized)) {
+      resetCnpjLookup()
       return
     }
 
-    if (!validCnpj(normalized)) {
-      lookupAbortRef.current?.abort()
-      lastLookupRef.current = ''
-      if (cnpjLookup.status !== 'idle') setCnpjLookup({ status: 'idle' })
-      return
-    }
-
-    void runCnpjLookup(normalized)
+    void checkAndLookup(normalized)
   }
 
   function handleCnpjBlur() {
@@ -291,8 +328,10 @@ export function RequestModal({
     if (normalized.length !== 14 || !validCnpj(normalized)) return
     if (cnpjLookup.status === 'loading') return
 
-    if (cnpjLookup.status === 'error') lastLookupRef.current = ''
-    void runCnpjLookup(normalized)
+    if (cnpjLookup.status === 'error') lastCnpjRef.current = ''
+    if (lastCnpjRef.current === normalized) return
+
+    void checkAndLookup(normalized)
   }
 
   function validate(currentStep: number) {
@@ -325,7 +364,6 @@ export function RequestModal({
         return 'Preencha faturamento, horários, restrição e equipamento.'
       }
       if (!form.consent) return 'É necessário autorizar o contato sobre a solicitação.'
-      if (!humanVerified) return 'Conclua a verificação de segurança antes de enviar.'
     }
 
     return ''
@@ -361,9 +399,9 @@ export function RequestModal({
         }
       })()
 
-      const [result] = await Promise.all([submitEquipmentRequest(form), sequence])
+      const [submitted] = await Promise.all([submitEquipmentRequest(form), sequence])
       if (processRunRef.current !== runId) return
-      setProtocol(result.protocol)
+      setResult({ protocol: submitted.protocol, existing: false })
     } catch (submitError) {
       if (processRunRef.current === runId) {
         console.error('[solicitacao] falha ao enviar', submitError)
@@ -393,7 +431,7 @@ export function RequestModal({
         ref={scrollRef}
         className="max-h-[96dvh] w-full max-w-[850px] overflow-y-auto rounded-t-[22px] bg-white shadow-[0_20px_90px_rgba(0,0,0,0.32)] sm:rounded-3xl"
       >
-        {protocol ? (
+        {result ? (
           <div className="relative flex flex-col items-center bg-emerald-600 px-6 py-14 text-center text-white sm:py-16">
             <button
               type="button"
@@ -407,17 +445,18 @@ export function RequestModal({
               <Check className="size-10" />
             </span>
             <h2 id="request-title" className="mt-6 text-3xl font-bold sm:text-4xl">
-              Cadastro aprovado
+              {result.existing ? 'Cadastro já aprovado' : 'Cadastro aprovado'}
             </h2>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-emerald-50 sm:text-base">
-              Recebemos as informações do seu estabelecimento. Nossa equipe comercial dará sequência
-              ao atendimento.
+              {result.existing
+                ? 'Este CNPJ já possui um cadastro aprovado. Baixe o aplicativo oficial para acessar e fazer seus pedidos.'
+                : 'Recebemos as informações do seu estabelecimento. Nossa equipe comercial dará sequência ao atendimento.'}
             </p>
             <div className="mt-7 w-full max-w-sm rounded-2xl bg-white/10 px-5 py-4 ring-1 ring-white/20">
               <p className="text-[11px] font-semibold tracking-[0.08em] text-emerald-100 uppercase">
                 Protocolo
               </p>
-              <p className="mt-1 text-2xl font-bold">{protocol}</p>
+              <p className="mt-1 text-2xl font-bold">{result.protocol}</p>
             </div>
 
             <div className="mt-5 w-full max-w-sm rounded-2xl bg-white/10 p-4 text-left ring-1 ring-white/20">
@@ -433,9 +472,9 @@ export function RequestModal({
                 </div>
               </div>
 
-              {appConfig.app.downloadUrl ? (
+              {appDownload?.available && appDownload.href ? (
                 <a
-                  href={appConfig.app.downloadUrl}
+                  href={appDownload.href}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-bold text-emerald-700 transition-colors hover:bg-emerald-50"
@@ -454,7 +493,13 @@ export function RequestModal({
                 </button>
               )}
 
-              {!appConfig.app.downloadUrl ? (
+              {appDownload?.source === 'file' && appDownload.fileName ? (
+                <p className="mt-2 truncate text-center text-[11px] text-emerald-100">
+                  Arquivo: {appDownload.fileName}
+                </p>
+              ) : null}
+
+              {appDownload && !appDownload.available ? (
                 <p className="mt-2 text-center text-[11px] text-emerald-100">
                   Disponível em breve na loja oficial.
                 </p>
@@ -590,7 +635,7 @@ export function RequestModal({
                       {cnpjLookup.status === 'loading' ? (
                         <div className="text-muted flex items-center gap-2.5 rounded-[10px] border border-slate-200 bg-slate-50 px-4 py-3 text-[13px]">
                           <Loader2 className="text-brand-600 size-4 animate-spin" />
-                          Consultando CNPJ na base pública...
+                          Verificando CNPJ...
                         </div>
                       ) : null}
 
@@ -819,37 +864,6 @@ export function RequestModal({
                           Autorizo o uso dos dados informados para contato sobre esta solicitação
                           comercial.
                         </label>
-
-                        <div className="sm:col-span-2">
-                          {/* Widget visual inspirado no Turnstile; trocar pelo widget real quando houver site key. */}
-                          <label className="flex w-full max-w-[310px] cursor-pointer items-center gap-3 rounded-[4px] border border-slate-300 bg-[#fafafa] px-3.5 py-3 shadow-sm">
-                            <input
-                              type="checkbox"
-                              checked={humanVerified}
-                              onChange={(event) => setHumanVerified(event.target.checked)}
-                              className="accent-brand-600 size-5 shrink-0 cursor-pointer"
-                            />
-                            <span className="text-ink text-[13px] font-medium">
-                              Confirme que é humano
-                            </span>
-                            <span className="ml-auto flex flex-col items-center">
-                              <Cloud
-                                className="size-5 text-[#f6821f]"
-                                fill="currentColor"
-                                strokeWidth={0}
-                              />
-                              <span className="mt-1 text-[7px] font-bold tracking-[0.03em] text-slate-600">
-                                CLOUDFLARE
-                              </span>
-                              <span className="mt-0.5 text-[7px] text-slate-500">
-                                Privacidade • Ajuda
-                              </span>
-                            </span>
-                          </label>
-                          <p className="text-muted mt-2 text-xs">
-                            Conclua a verificação de segurança antes de enviar.
-                          </p>
-                        </div>
                       </div>
 
                       <p className="text-muted text-xs leading-relaxed">

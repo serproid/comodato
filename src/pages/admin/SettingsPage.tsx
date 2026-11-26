@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { AppDownloadCard } from '@/components/admin/AppDownloadCard'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Field } from '@/components/ui/Field'
@@ -16,9 +17,11 @@ export function SettingsPage() {
       <div>
         <h2 className="text-xl font-semibold text-slate-900">Configurações</h2>
         <p className="mt-1 text-sm text-slate-600">
-          Dados da empresa e preferências de notificação.
+          Dados da empresa, aplicativo e preferências de notificação.
         </p>
       </div>
+
+      <AppDownloadCard />
 
       <form onSubmit={handleSubmit} className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
         <Card className="p-6">

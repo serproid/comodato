@@ -1,8 +1,8 @@
 import { FileText, LayoutDashboard, LogOut, Settings, Users } from 'lucide-react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/app/authContext'
 import { Logo } from '@/components/ui/Logo'
 import { cn } from '@/lib/cn'
-import { signOut } from '@/lib/auth'
 
 const navItems = [
   { to: '/admin', label: 'Visão geral', icon: LayoutDashboard, end: true },
@@ -46,10 +46,24 @@ function SidebarNav() {
 export function AdminLayout() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const { user, isDemo, signOut } = useAuth()
   const title = pageTitles[pathname] ?? 'Painel'
 
-  function handleSignOut() {
-    signOut()
+  const displayEmail = user?.email ?? (isDemo ? 'admin@exemplo.com' : '')
+  const metadataName =
+    typeof user?.user_metadata?.name === 'string' ? (user.user_metadata.name as string) : ''
+  const displayName =
+    metadataName || (isDemo ? 'Admin demo' : displayEmail.split('@')[0] || 'Admin')
+  const initials =
+    displayName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('') || 'AD'
+
+  async function handleSignOut() {
+    await signOut()
     navigate('/admin/login', { replace: true })
   }
 
@@ -70,16 +84,16 @@ export function AdminLayout() {
         <div className="border-t border-slate-200 p-4">
           <div className="flex items-center gap-3 px-3 py-2">
             <span className="bg-brand-100 text-brand-700 flex size-9 items-center justify-center rounded-full text-sm font-semibold">
-              AD
+              {initials}
             </span>
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-slate-900">Admin demo</p>
-              <p className="truncate text-xs text-slate-500">admin@exemplo.com</p>
+              <p className="truncate text-sm font-medium text-slate-900">{displayName}</p>
+              <p className="truncate text-xs text-slate-500">{displayEmail}</p>
             </div>
           </div>
           <button
             type="button"
-            onClick={handleSignOut}
+            onClick={() => void handleSignOut()}
             className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
           >
             <LogOut className="size-4.5" />
@@ -107,7 +121,7 @@ export function AdminLayout() {
               </a>
               <button
                 type="button"
-                onClick={handleSignOut}
+                onClick={() => void handleSignOut()}
                 className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 lg:hidden"
                 aria-label="Sair"
               >

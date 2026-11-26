@@ -1,5 +1,6 @@
 -- Cadastros enviados pelo formulário da landing (equipamentos em comodato).
--- Aprovação exibida na interface é uma simulação; o status no banco começa como 'novo'.
+-- O app grava status 'aprovado' para manter o fluxo da tela de aprovação;
+-- ajuste quando houver análise comercial antes de aprovar.
 
 create table if not exists public.solicitacoes (
   id uuid primary key default gen_random_uuid(),
@@ -25,7 +26,6 @@ create table if not exists public.solicitacoes (
   equipamento_interesse text not null,
   observacoes text,
   aceite_privacidade boolean not null default false,
-  turnstile_token text,
   status text not null default 'novo' check (
     status in ('novo', 'em_analise', 'aprovado', 'reprovado', 'concluido')
   ),

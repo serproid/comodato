@@ -43,12 +43,45 @@ type BrasilApiCnpjResponse = {
 const onlyDigits = (value: string | number | null | undefined) =>
   String(value ?? '').replace(/\D/g, '')
 
+const CACHE_TTL_MS = 10 * 60 * 1000
+const MIN_INTERVAL_MS = 2000
+const WINDOW_MS = 60 * 1000
+const MAX_REQUESTS_PER_WINDOW = 10
+
+const lookupCache = new Map<string, { company: CnpjCompany; cachedAt: number }>()
+let lastRequestAt = 0
+let windowStartedAt = 0
+let windowRequests = 0
+
 export async function lookupCnpj(cnpj: string, signal?: AbortSignal): Promise<CnpjCompany> {
   const normalized = onlyDigits(cnpj)
 
   if (normalized.length !== 14) {
     throw new Error('CNPJ inválido.')
   }
+
+  const cached = lookupCache.get(normalized)
+  if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
+    return cached.company
+  }
+
+  const now = Date.now()
+
+  if (now - lastRequestAt < MIN_INTERVAL_MS) {
+    throw new Error('Aguarde alguns segundos antes de consultar outro CNPJ.')
+  }
+
+  if (now - windowStartedAt > WINDOW_MS) {
+    windowStartedAt = now
+    windowRequests = 0
+  }
+
+  if (windowRequests >= MAX_REQUESTS_PER_WINDOW) {
+    throw new Error('Muitas consultas de CNPJ em sequência. Tente novamente em instantes.')
+  }
+
+  lastRequestAt = now
+  windowRequests += 1
 
   let response: Response
 
@@ -85,7 +118,7 @@ export async function lookupCnpj(cnpj: string, signal?: AbortSignal): Promise<Cn
     if (withoutNumber) street = withoutNumber
   }
 
-  return {
+  const company: CnpjCompany = {
     cnpj: data.cnpj ?? normalized,
     razaoSocial: data.razao_social?.trim() ?? '',
     nomeFantasia: data.nome_fantasia?.trim() ?? '',
@@ -101,4 +134,8 @@ export async function lookupCnpj(cnpj: string, signal?: AbortSignal): Promise<Cn
     email: data.email?.trim() ?? '',
     phone: onlyDigits(data.ddd_telefone_1 || data.ddd_telefone_2),
   }
+
+  lookupCache.set(normalized, { company, cachedAt: Date.now() })
+
+  return company
 }

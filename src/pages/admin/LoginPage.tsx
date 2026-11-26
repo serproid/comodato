@@ -1,10 +1,11 @@
-import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
+import { useAuth } from '@/app/authContext'
 import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
 import { Logo } from '@/components/ui/Logo'
-import { isAuthenticated, signIn } from '@/lib/auth'
+import { isSupabaseConfigured, supabase } from '@/lib/supabase'
 
 const highlights = [
   'Contratos, clientes e equipamentos em um só painel',
@@ -13,18 +14,44 @@ const highlights = [
 ]
 
 export function LoginPage() {
-  const navigate = useNavigate()
+  const { loading, authenticated, signInDemo } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
 
-  if (isAuthenticated()) {
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <Loader2 className="text-brand-600 size-6 animate-spin" />
+      </div>
+    )
+  }
+
+  if (authenticated) {
     return <Navigate to="/admin" replace />
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    signIn()
-    navigate('/admin', { replace: true })
+    setError('')
+
+    if (isSupabaseConfigured && supabase) {
+      setSubmitting(true)
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      })
+      setSubmitting(false)
+
+      if (signInError) {
+        setError('E-mail ou senha inválidos. Confira o usuário criado no Supabase Auth.')
+      }
+
+      return
+    }
+
+    signInDemo()
   }
 
   return (
@@ -112,15 +139,35 @@ export function LoginPage() {
               required
             />
 
-            <Button type="submit" size="lg" className="w-full">
-              Entrar
-              <ArrowRight className="size-4" />
+            {error ? <p className="text-brand-700 text-[13px] font-semibold">{error}</p> : null}
+
+            <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+              {submitting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Entrando...
+                </>
+              ) : (
+                <>
+                  Entrar
+                  <ArrowRight className="size-4" />
+                </>
+              )}
             </Button>
           </form>
 
           <p className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-xs leading-relaxed text-slate-500">
-            <span className="font-semibold text-slate-700">Ambiente de demonstração:</span> qualquer
-            e-mail e senha são aceitos. Substitua por autenticação real antes do lançamento.
+            {isSupabaseConfigured ? (
+              <>
+                <span className="font-semibold text-slate-700">Supabase Auth:</span> use um usuário
+                criado em Authentication → Users no seu projeto.
+              </>
+            ) : (
+              <>
+                <span className="font-semibold text-slate-700">Ambiente de demonstração:</span>{' '}
+                qualquer e-mail e senha são aceitos. Configure o Supabase para usar login real.
+              </>
+            )}
           </p>
         </div>
       </main>

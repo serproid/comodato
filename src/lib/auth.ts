@@ -1,20 +1,17 @@
 /**
- * Placeholder de autenticação.
- *
- * Apenas marca o usuário como "logado" no localStorage para navegar pelo painel.
- * NÃO é segurança real — trocar por autenticação de verdade (API/JWT, Clerk,
- * Supabase Auth, etc.) antes de ir para produção.
+ * Autenticação de demonstração usada apenas quando o Supabase não está
+ * configurado. Com VITE_SUPABASE_URL/ANON_KEY, o login real usa Supabase Auth.
  */
 const STORAGE_KEY = 'comodato.auth'
 
-export function isAuthenticated() {
+export function isDemoAuthenticated() {
   return localStorage.getItem(STORAGE_KEY) === '1'
 }
 
-export function signIn() {
-  localStorage.setItem(STORAGE_KEY, '1')
-}
-
-export function signOut() {
-  localStorage.removeItem(STORAGE_KEY)
+export function setDemoAuthenticated(value: boolean) {
+  if (value) {
+    localStorage.setItem(STORAGE_KEY, '1')
+  } else {
+    localStorage.removeItem(STORAGE_KEY)
+  }
 }

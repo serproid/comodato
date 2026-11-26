@@ -1,0 +1,4 @@
+project_id = "solar-comodatos"
+
+[functions.app-download]
+verify_jwt = false
