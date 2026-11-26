@@ -187,25 +187,41 @@ Tipografia: **DM Sans** no corpo e **Outfit** nos títulos (letter-spacing `-0.0
 | `npm run deploy`       | Build + `wrangler deploy` (Cloudflare Workers) |
 | `npm run cf:dev`       | Build + preview do Worker localmente           |
 
-## Deploy no Cloudflare Workers
+## Deploy na Cloudflare
 
-`wrangler.jsonc` já configura `assets.directory: ./dist`, fallback de SPA (React Router) e
-`public/_headers` com cache e headers de segurança.
+### Opção A — Cloudflare Pages (tela “Build settings”)
 
-### Deploy automático (GitHub → Cloudflare)
+É a tela com **Framework preset / Build output directory**. Use:
 
-1. Suba o repositório no GitHub.
-2. Cloudflare → **Workers & Pages → Create → Workers → Connect to Git**.
-3. Build command: `npm run build`
-4. Deploy command: `npx wrangler deploy`
-5. Variáveis de ambiente do build: `NODE_VERSION=22`, `VITE_SUPABASE_URL`,
-   `VITE_SUPABASE_ANON_KEY`
-6. Em **Settings → Domains & Routes**, adicione o domínio/subdomínio de dev do cliente.
+- **Framework preset:** `None` (ou `Vite`, se preferir o preenchimento automático)
+- **Build command:** `npm run build`
+- **Build output directory:** `dist` (não use `/`)
+- **Root directory:** deixe vazio (o projeto está na raiz do repo)
+- **Production branch:** `main`
+- **Environment variables:**
+  - `NODE_VERSION=22`
+  - `VITE_SUPABASE_URL` (quando tiver o projeto Supabase)
+  - `VITE_SUPABASE_ANON_KEY` (chave pública `anon`)
 
-> Variáveis `VITE_*` são embutidas no build. Se mudar alguma, rode um novo deploy. A Edge Function
-> `app-download` é publicada separadamente no Supabase.
+O arquivo `public/_redirects` já faz o fallback do SPA, então rotas como `/admin/login` funcionam
+ao atualizar a página. O `public/_headers` aplica cache e headers de segurança. O `wrangler.jsonc`
+não é usado pelo Pages.
 
-### Deploy manual
+> Variáveis `VITE_*` são embutidas no build. Se mudar alguma, dispare um novo deploy.
+> Depois do primeiro deploy, adicione o domínio de dev em **Custom domains**.
+
+### Opção B — Cloudflare Workers (wrangler)
+
+`wrangler.jsonc` já configura `assets.directory: ./dist`, fallback de SPA (React Router) e os
+headers de segurança.
+
+1. Cloudflare → **Workers & Pages → Create → Workers → Connect to Git**.
+2. Build command: `npm run build`
+3. Deploy command: `npx wrangler deploy`
+4. Variáveis: `NODE_VERSION=22`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+5. Em **Settings → Domains & Routes**, adicione o domínio/subdomínio de dev.
+
+Deploy manual:
 
 ```bash
 npm run deploy
@@ -215,7 +231,8 @@ npm run deploy
 
 - [ ] Configurar credenciais do Supabase (URL + anon key) e aplicar as duas migrations
 - [ ] Criar o usuário admin no Supabase Auth e publicar a Edge Function `app-download`
-- [ ] Aprovar/gerenciar as solicitações no admin (hoje o status fica `novo`)
+- [ ] Conectar o repositório no Cloudflare Pages/Workers e configurar o domínio de dev
+- [ ] Painel de solicitações no admin (hoje só a configuração do app está integrada)
 - [ ] CRUD real de clientes/contratos no Supabase (telas atuais são mock)
 - [ ] Mover o rate limit da consulta de CNPJ para um Worker (hoje é no cliente)
 - [ ] Integrar WhatsApp/chat no futuro, se for desejado (hoje tudo vai para o cadastro)
