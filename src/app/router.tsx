@@ -1,37 +1,57 @@
+import { Suspense, type ReactNode } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
+import {
+  AdminArea,
+  AdminLayout,
+  AppPage,
+  ClientsPage,
+  ContractsPage,
+  DashboardPage,
+  LoginPage,
+  RegistrationsPage,
+  SettingsPage,
+} from '@/app/lazyPages'
 import { RootLayout } from '@/app/RootLayout'
 import { RequiresAuth } from '@/components/RequiresAuth'
-import { AdminLayout } from '@/components/layout/AdminLayout'
-import { AppPage } from '@/pages/admin/AppPage'
-import { ClientsPage } from '@/pages/admin/ClientsPage'
-import { ContractsPage } from '@/pages/admin/ContractsPage'
-import { DashboardPage } from '@/pages/admin/DashboardPage'
-import { LoginPage } from '@/pages/admin/LoginPage'
-import { RegistrationsPage } from '@/pages/admin/RegistrationsPage'
-import { SettingsPage } from '@/pages/admin/SettingsPage'
+import { RouteLoader } from '@/components/ui/RouteLoader'
 import { LandingPage } from '@/pages/landing/LandingPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+
+function lazyPage(element: ReactNode) {
+  return <Suspense fallback={<RouteLoader />}>{element}</Suspense>
+}
 
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
     children: [
       { path: '/', element: <LandingPage /> },
-      { path: '/admin/login', element: <LoginPage /> },
       {
-        path: '/admin',
         element: (
-          <RequiresAuth>
-            <AdminLayout />
-          </RequiresAuth>
+          <Suspense fallback={<RouteLoader />}>
+            <AdminArea />
+          </Suspense>
         ),
         children: [
-          { index: true, element: <DashboardPage /> },
-          { path: 'cadastros', element: <RegistrationsPage /> },
-          { path: 'aplicativo', element: <AppPage /> },
-          { path: 'contratos', element: <ContractsPage /> },
-          { path: 'clientes', element: <ClientsPage /> },
-          { path: 'configuracoes', element: <SettingsPage /> },
+          { path: '/admin/login', element: lazyPage(<LoginPage />) },
+          {
+            path: '/admin',
+            element: (
+              <RequiresAuth>
+                <Suspense fallback={<RouteLoader />}>
+                  <AdminLayout />
+                </Suspense>
+              </RequiresAuth>
+            ),
+            children: [
+              { index: true, element: lazyPage(<DashboardPage />) },
+              { path: 'cadastros', element: lazyPage(<RegistrationsPage />) },
+              { path: 'aplicativo', element: lazyPage(<AppPage />) },
+              { path: 'contratos', element: lazyPage(<ContractsPage />) },
+              { path: 'clientes', element: lazyPage(<ClientsPage />) },
+              { path: 'configuracoes', element: lazyPage(<SettingsPage />) },
+            ],
+          },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

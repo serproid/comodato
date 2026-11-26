@@ -25,13 +25,13 @@ App em `http://localhost:5173`.
 
 ## Rotas
 
-| Rota                | Descrição                                         |
-| ------------------- | ------------------------------------------------- |
-| `/`                 | Landing page                                      |
-| `/admin/login`      | Login do painel (Supabase Auth ou demo)           |
-| `/admin`            | Visão geral com dados reais dos cadastros         |
-| `/admin/cadastros`  | Cadastros dos clientes (lista, busca e detalhes)  |
-| `/admin/aplicativo` | Link externo ou upload do APK do aplicativo       |
+| Rota                | Descrição                                        |
+| ------------------- | ------------------------------------------------ |
+| `/`                 | Landing page                                     |
+| `/admin/login`      | Login do painel (Supabase Auth ou demo)          |
+| `/admin`            | Visão geral com dados reais dos cadastros        |
+| `/admin/cadastros`  | Cadastros dos clientes (lista, busca e detalhes) |
+| `/admin/aplicativo` | Link externo ou upload do APK do aplicativo      |
 
 > As rotas `/admin/contratos`, `/admin/clientes` e `/admin/configuracoes` continuam como telas de
 > exemplo, fora do menu, até o CRUD de contratos/clientes entrar.
@@ -41,19 +41,41 @@ App em `http://localhost:5173`.
 O painel é mobile-first (menu horizontal no mobile, sidebar no desktop):
 
 - **Visão geral** — totais reais de cadastros, aprovados, em análise e reprovados, gráfico dos
-  últimos 6 meses e últimos cadastros recebidos.
-- **Cadastros** — lista os registros da tabela `public.solicitacoes`, com busca por nome/CNPJ/cidade/
-  e-mail, filtro por status e contagem. No mobile os registros viram cards; no desktop, tabela.
+  últimos 6 meses e últimos cadastros recebidos. Os números vêm de uma RPC agregada
+  (`solicitacoes_stats`), sem carregar a tabela inteira no navegador.
+- **Cadastros** — lista paginada (20 por página) com busca e filtro executados no servidor. No
+  mobile os registros viram cards; no desktop, tabela.
 - **Detalhes do cliente** — modal com CNPJ, razão social, situação cadastral, endereço completo,
   contato, perfil comercial, equipamento, observações, protocolo e datas. O admin pode alterar o
   status (`aprovado`, `em análise`, `reprovado`, `concluído`, `novo`).
 - **Aplicativo** — configuração do link App Store/Play Store ou upload do APK no bucket privado.
 
-A leitura e a atualização usam o usuário autenticado no Supabase (RLS). Sem Supabase configurado, as
-páginas mostram um aviso e o login continua no modo demonstração.
+A leitura e a atualização usam o usuário autenticado com papel **admin** no Supabase. Sem Supabase
+configurado, as páginas mostram um aviso e o login continua no modo demonstração.
 
 > A autenticação usa **Supabase Auth** quando `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` existem.
-> Sem essas variáveis, o painel fica no modo demo (qualquer e-mail/senha).
+> O cadastro público de novos usuários está desativado; o usuário admin recebe o papel
+> `app_metadata.role = "admin"`.
+
+## Auditoria e performance
+
+- **Busca**: coluna gerada `search_text` (nome, razão social, CNPJ, e-mail, cidade, telefones,
+  protocolo e equipamento) com índice **GIN/pg_trgm**, usada por ILIKE no servidor.
+- **Paginação**: `range` de 20 itens com `count=exact`, ordenação estável por `created_at, id` e
+  índices compostos `(created_at desc, id desc)` e `(status, created_at desc, id desc)`.
+- **Integridade**: índice único parcial garante **um cadastro aprovado por CNPJ**; constraints de
+  formato para CNPJ, CEP, UF, e-mail, telefone e WhatsApp.
+- **Escrita protegida**: o `anon` não insere direto na tabela. O cadastro passa pela RPC
+  `criar_solicitacao`, que valida e normaliza no banco, gera o protocolo, força `status='aprovado'`
+  e é idempotente (retorna o protocolo existente).
+- **RLS**: `anon` só lê `configuracoes` e executa as RPCs públicas; `authenticated` só acessa dados
+  se `is_admin()` (papel no `app_metadata`). Bucket e configurações também são admin-only.
+- **Bundle**: landing carrega ~118 kB gzip; admin, modal de cadastro e client do Supabase são
+  carregados sob demanda (code splitting).
+
+Testes executados via REST: insert anônimo direto retorna `permission denied`; RPC cria e
+idempotiza; admin lê/busca/pagina/atualiza; usuário comum vê lista vazia, estatísticas zeradas e não
+altera registros.
 
 ## Landing page
 
@@ -92,27 +114,34 @@ aprovado em `src/lib/registration.ts`.
    - `20261126120000_create_solicitacoes.sql` — cadastros da landing.
    - `20261126130000_configuracoes_e_app.sql` — configurações, bucket `app-downloads` e RPC de
      consulta de cadastro aprovado.
-3. Copie `.env.example` para `.env.local` e preencha:
+   - `20261126140000_auditoria_performance_seguranca.sql` — pg_trgm, índices, constraints, RPC de
+     cadastro, estatísticas e RLS por papel admin.
+3. Configure o Supabase no build. Neste projeto, o `.env.production` já contém a URL e a
+   **publishable key** públicas do projeto. Para outro ambiente, use `.env.local`/variáveis da
+   Cloudflare:
 
    ```bash
    VITE_SUPABASE_URL=https://SEU-PROJETO.supabase.co
-   VITE_SUPABASE_ANON_KEY=sua-anon-key
+   VITE_SUPABASE_ANON_KEY=sua-anon-key-ou-publishable-key
    ```
 
-4. Crie o usuário do admin em **Authentication → Users** (email + senha). O login do painel usa
+4. Crie o usuário do admin em **Authentication → Users** (email + senha) e defina
+   `app_metadata.role = "admin"`. Mantenha o signup público desativado. O login do painel usa
    Supabase Auth quando configurado; sem credenciais, continua no modo demonstração.
 5. Reinicie o `npm run dev`.
 
 - Tabela `public.solicitacoes`: protocolo único, dados do CNPJ (razão social/situação), endereço,
-  contato, perfil comercial, status (`aprovado` pelo formulário), origem e timestamps.
+  contato, perfil comercial, status, origem, `search_text` gerado e timestamps.
 - Tabela `public.configuracoes`: fonte do app (`url` ou `file`), URL externa, caminho/nome do APK.
-- RLS: `anon` insere solicitações e lê `configuracoes`; `authenticated` lê/atualiza e gerencia o
-  bucket. Restrinja as policies a um papel de admin em produção.
-- Use somente a chave **anon** no navegador. Nunca exponha a `service_role` com prefixo `VITE_`.
-- O formulário grava `status = 'aprovado'` para manter o fluxo da tela verde; quando a análise
-  comercial entrar, ajuste o status inicial. O atalho **“cadastro já aprovado”** consulta esse
-  status via RPC antes de chamar a BrasilAPI.
-- Quando você enviar URL/chave (e o MCP), aplico as migrations e gero os tipos oficiais com
+- RLS: `anon` só lê `configuracoes` e executa as RPCs públicas; `authenticated` só lê/atualiza com
+  `is_admin()`; o `anon` não insere direto em `solicitacoes`.
+- Use somente a chave **publishable/anon** no navegador. Nunca exponha a `service_role` com prefixo
+  `VITE_`.
+- O formulário passa pela RPC `criar_solicitacao` e grava `status = 'aprovado'` para manter o fluxo
+  da tela verde. O atalho **“cadastro já aprovado”** também usa uma RPC pública enxuta que devolve
+  apenas o protocolo.
+- O projeto atual já está configurado (migrations aplicadas, usuário admin criado e signups
+  desativados). Ao criar outro ambiente, repita os passos acima e gere os tipos com
   `supabase gen types typescript`.
 
 ## Aplicativo oficial (admin)
@@ -124,14 +153,15 @@ A tela **Aplicativo** (no menu do admin) grava em `public.configuracoes`. O admi
 - **Arquivo APK** — upload para o bucket privado `app-downloads`; o botão aponta para a Edge
   Function `app-download`, que gera uma URL assinada (5 min) e redireciona.
 
-Nada de link fixo na Cloudflare. Para publicar a função:
+Nada de link fixo na Cloudflare. A Edge Function já está publicada:
 
 ```bash
-npx supabase functions deploy app-download --no-verify-jwt
+npx supabase functions deploy app-download --remote=SEU_PROJECT_REF --no-verify-jwt --yes
 ```
 
 O `supabase/config.toml` já marca `verify_jwt = false` para essa função. Sem configuração salva, o
-botão na tela de aprovação fica desabilitado com “Disponível em breve na loja oficial”.
+botão na tela de aprovação fica desabilitado com “Disponível em breve na loja oficial”. Configure o
+destino em **Aplicativo** no painel.
 
 ## Consulta de CNPJ
 
@@ -220,16 +250,17 @@ Layout **mobile-first**: breakpoints em `min-width`, alvos de toque de pelo meno
 - **Root directory:** deixe vazio (o projeto está na raiz do repo)
 - **Production branch:** `main`
 - **Environment variables:**
-  - `NODE_VERSION=22`
-  - `VITE_SUPABASE_URL` (quando tiver o projeto Supabase)
-  - `VITE_SUPABASE_ANON_KEY` (chave pública `anon`)
+  - `NODE_VERSION=22` (obrigatório)
+  - `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` são opcionais como override: o
+    `.env.production` já contém a URL e a publishable key públicas deste projeto
 
 O arquivo `public/_redirects` já faz o fallback do SPA, então rotas como `/admin/login` funcionam
 ao atualizar a página. O `public/_headers` aplica cache e headers de segurança. O `wrangler.jsonc`
 não é usado pelo Pages.
 
 > Variáveis `VITE_*` são embutidas no build. Se mudar alguma, dispare um novo deploy.
-> Depois do primeiro deploy, adicione o domínio de dev em **Custom domains**.
+> O `.env.production` só contém chaves públicas (publishable). Nunca coloque `service_role` ou PAT
+> no repositório. Depois do primeiro deploy, adicione o domínio de dev em **Custom domains**.
 
 ### Opção B — Cloudflare Workers (wrangler)
 
@@ -239,7 +270,8 @@ headers de segurança.
 1. Cloudflare → **Workers & Pages → Create → Workers → Connect to Git**.
 2. Build command: `npm run build`
 3. Deploy command: `npx wrangler deploy`
-4. Variáveis: `NODE_VERSION=22`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+4. Variáveis: `NODE_VERSION=22` (as variáveis do Supabase são opcionais como override do
+   `.env.production`)
 5. Em **Settings → Domains & Routes**, adicione o domínio/subdomínio de dev.
 
 Deploy manual:
@@ -250,13 +282,15 @@ npm run deploy
 
 ## Pendências antes de produção
 
-- [ ] Configurar credenciais do Supabase (URL + anon key) e aplicar as duas migrations
-- [ ] Criar o usuário admin no Supabase Auth e publicar a Edge Function `app-download`
-- [ ] Conectar o repositório no Cloudflare Pages/Workers e configurar o domínio de dev
+- [x] Configurar Supabase, aplicar as três migrations e testar RLS
+- [x] Criar usuário admin com papel `admin`, desativar signups e publicar a Edge Function
+- [ ] Configurar o link/APK do aplicativo em **Aplicativo** no painel
+- [ ] Fazer o deploy do novo build na Cloudflare e configurar o domínio de dev
+- [ ] Rotacionar os tokens expostos (GitHub PAT e Supabase PAT) e trocar a senha demo do admin
 - [ ] CRUD de contratos/clientes no Supabase (telas legadas ainda são mock e estão fora do menu)
-- [ ] Mover o rate limit da consulta de CNPJ para um Worker (hoje é no cliente)
+- [ ] Mover a consulta de CNPJ para um Worker (hoje cache/rate limit no cliente)
 - [ ] Integrar WhatsApp/chat no futuro, se for desejado (hoje tudo vai para o cadastro)
 - [ ] Substituir as imagens ilustrativas pelas mídias oficiais, se houver
 - [ ] Otimizar `mesas-cadeiras.png`
 - [ ] Ajustes finais de SEO/Open Graph
-- [ ] Domínio de dev no Cloudflare
+- [ ] Domínio de produção no Cloudflare

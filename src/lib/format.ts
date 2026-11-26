@@ -59,3 +59,11 @@ export function formatMonth(date: Date) {
   const label = monthFormatter.format(date).replace('.', '')
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
+
+export function formatMonthKey(value: string) {
+  const [year, month] = value.split('-').map(Number)
+
+  if (!year || !month) return value
+
+  return formatMonth(new Date(year, month - 1, 1))
+}

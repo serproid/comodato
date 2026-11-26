@@ -488,7 +488,7 @@ export function RequestModal({
 
       const [submitted] = await Promise.all([submitEquipmentRequest(form), sequence])
       if (processRunRef.current !== runId) return
-      setResult({ protocol: submitted.protocol, existing: false })
+      setResult({ protocol: submitted.protocol, existing: submitted.existing })
     } catch (submitError) {
       if (processRunRef.current === runId) {
         console.error('[solicitacao] falha ao enviar', submitError)

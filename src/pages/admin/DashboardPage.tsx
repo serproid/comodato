@@ -8,7 +8,7 @@ import {
   RefreshCw,
   XCircle,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -16,39 +16,43 @@ import { buttonStyles } from '@/components/ui/buttonStyles'
 import { Card } from '@/components/ui/Card'
 import { cn } from '@/lib/cn'
 import type { SolicitacaoRow } from '@/lib/database.types'
-import { formatCnpj, formatDate, formatMonth } from '@/lib/format'
-import { fetchSolicitacoes, getStatusMeta } from '@/lib/solicitacoes'
+import { formatCnpj, formatDate, formatMonthKey } from '@/lib/format'
+import {
+  fetchRecentSolicitacoes,
+  fetchSolicitacoesStats,
+  getStatusMeta,
+  type SolicitacoesStats,
+} from '@/lib/solicitacoes'
 import { isSupabaseConfigured } from '@/lib/supabase'
 
-const dashboardNow = new Date()
-
-function buildMonthlyBuckets(rows: SolicitacaoRow[], reference: Date) {
-  const months = Array.from({ length: 6 }, (_, index) => {
-    const date = new Date(reference.getFullYear(), reference.getMonth() - (5 - index), 1)
-    const count = rows.filter((row) => {
-      const created = new Date(row.created_at)
-      return created.getFullYear() === date.getFullYear() && created.getMonth() === date.getMonth()
-    }).length
-
-    return { label: formatMonth(date), count }
-  })
-
-  return { months, max: Math.max(1, ...months.map((month) => month.count)) }
+const emptyStats: SolicitacoesStats = {
+  total: 0,
+  aprovados: 0,
+  emAnalise: 0,
+  reprovados: 0,
+  concluidos: 0,
+  novos: 0,
+  mensal: [],
 }
 
 export function DashboardPage() {
-  const [rows, setRows] = useState<SolicitacaoRow[]>([])
+  const [stats, setStats] = useState<SolicitacoesStats | null>(null)
+  const [recent, setRecent] = useState<SolicitacaoRow[]>([])
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
     try {
-      const data = await fetchSolicitacoes()
-      setRows(data)
+      const [nextStats, nextRecent] = await Promise.all([
+        fetchSolicitacoesStats(),
+        fetchRecentSolicitacoes(5),
+      ])
+      setStats(nextStats)
+      setRecent(nextRecent)
       setError('')
     } catch (loadError) {
       setError(
-        loadError instanceof Error ? loadError.message : 'Não foi possível carregar os cadastros.',
+        loadError instanceof Error ? loadError.message : 'Não foi possível carregar os dados.',
       )
     } finally {
       setLoading(false)
@@ -60,18 +64,17 @@ export function DashboardPage() {
 
     let active = true
 
-    fetchSolicitacoes()
-      .then((data) => {
+    Promise.all([fetchSolicitacoesStats(), fetchRecentSolicitacoes(5)])
+      .then(([nextStats, nextRecent]) => {
         if (!active) return
-        setRows(data)
+        setStats(nextStats)
+        setRecent(nextRecent)
         setError('')
       })
       .catch((loadError) => {
         if (!active) return
         setError(
-          loadError instanceof Error
-            ? loadError.message
-            : 'Não foi possível carregar os cadastros.',
+          loadError instanceof Error ? loadError.message : 'Não foi possível carregar os dados.',
         )
       })
       .finally(() => {
@@ -88,44 +91,36 @@ export function DashboardPage() {
     void load()
   }
 
-  const stats = useMemo(() => {
-    const approved = rows.filter((row) => row.status === 'aprovado').length
-    const pending = rows.filter(
-      (row) => row.status === 'novo' || row.status === 'em_analise',
-    ).length
-    const rejected = rows.filter((row) => row.status === 'reprovado').length
+  const data = stats ?? emptyStats
+  const pending = data.emAnalise + data.novos
+  const maxMonthly = Math.max(1, ...data.mensal.map((month) => month.total))
 
-    return [
-      {
-        label: 'Cadastros',
-        value: rows.length,
-        icon: ClipboardList,
-        tone: 'bg-brand-50 text-brand-600',
-      },
-      {
-        label: 'Aprovados',
-        value: approved,
-        icon: CheckCircle2,
-        tone: 'bg-emerald-50 text-emerald-600',
-      },
-      {
-        label: 'Em análise',
-        value: pending,
-        icon: Clock,
-        tone: 'bg-amber-50 text-amber-600',
-      },
-      {
-        label: 'Reprovados',
-        value: rejected,
-        icon: XCircle,
-        tone: 'bg-red-50 text-red-600',
-      },
-    ]
-  }, [rows])
-
-  const monthly = useMemo(() => buildMonthlyBuckets(rows, dashboardNow), [rows])
-
-  const recent = rows.slice(0, 5)
+  const statCards = [
+    {
+      label: 'Cadastros',
+      value: data.total,
+      icon: ClipboardList,
+      tone: 'bg-brand-50 text-brand-600',
+    },
+    {
+      label: 'Aprovados',
+      value: data.aprovados,
+      icon: CheckCircle2,
+      tone: 'bg-emerald-50 text-emerald-600',
+    },
+    {
+      label: 'Em análise',
+      value: pending,
+      icon: Clock,
+      tone: 'bg-amber-50 text-amber-600',
+    },
+    {
+      label: 'Reprovados',
+      value: data.reprovados,
+      icon: XCircle,
+      tone: 'bg-red-50 text-red-600',
+    },
+  ]
 
   return (
     <div className="space-y-6">
@@ -211,7 +206,7 @@ export function DashboardPage() {
       {isSupabaseConfigured && !loading && !error ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {stats.map((stat) => (
+            {statCards.map((stat) => (
               <Card key={stat.label} className="p-5">
                 <div className="flex items-start justify-between">
                   <div className="space-y-2">
@@ -238,21 +233,21 @@ export function DashboardPage() {
                   <p className="mt-0.5 text-xs text-slate-500">Últimos 6 meses</p>
                 </div>
                 <span className="bg-brand-50 text-brand-700 rounded-full px-2.5 py-1 text-xs font-semibold">
-                  {rows.length} total
+                  {data.total} total
                 </span>
               </div>
 
               <div className="mt-8 flex h-44 items-end gap-2 sm:gap-3">
-                {monthly.months.map((month) => (
-                  <div key={month.label} className="flex flex-1 flex-col items-center gap-1.5">
-                    <span className="text-[10px] font-semibold text-slate-400">{month.count}</span>
+                {data.mensal.map((month) => (
+                  <div key={month.mes} className="flex flex-1 flex-col items-center gap-1.5">
+                    <span className="text-[10px] font-semibold text-slate-400">{month.total}</span>
                     <div className="flex w-full flex-1 items-end">
                       <div
                         className="bg-brand-100 hover:bg-brand-500 w-full rounded-t-lg transition-colors"
-                        style={{ height: `${Math.round((month.count / monthly.max) * 100)}%` }}
+                        style={{ height: `${Math.round((month.total / maxMonthly) * 100)}%` }}
                       />
                     </div>
-                    <span className="text-xs text-slate-500">{month.label}</span>
+                    <span className="text-xs text-slate-500">{formatMonthKey(month.mes)}</span>
                   </div>
                 ))}
               </div>

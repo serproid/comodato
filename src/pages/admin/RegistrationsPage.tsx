@@ -1,113 +1,117 @@
 import { AlertTriangle, ClipboardList, Database, Loader2, RefreshCw, Search } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { RegistrationDetailsModal } from '@/components/admin/RegistrationDetailsModal'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { cn } from '@/lib/cn'
 import type { SolicitacaoRow } from '@/lib/database.types'
-import { formatCnpj, formatDate, formatPhone, onlyDigits } from '@/lib/format'
+import { formatCnpj, formatDate, formatPhone } from '@/lib/format'
 import {
-  fetchSolicitacoes,
+  fetchSolicitacoesPage,
+  fetchSolicitacoesStats,
   getStatusMeta,
   statusFilterOptions,
   type SolicitacaoStatus,
+  type SolicitacoesStats,
 } from '@/lib/solicitacoes'
 import { isSupabaseConfigured } from '@/lib/supabase'
 
+const PAGE_SIZE = 20
+
 export function RegistrationsPage() {
   const [rows, setRows] = useState<SolicitacaoRow[]>([])
+  const [total, setTotal] = useState(0)
+  const [stats, setStats] = useState<SolicitacoesStats | null>(null)
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'todos' | SolicitacaoStatus>('todos')
+  const [page, setPage] = useState(1)
+  const [refreshToken, setRefreshToken] = useState(0)
   const [selected, setSelected] = useState<SolicitacaoRow | null>(null)
 
-  const load = useCallback(async () => {
-    try {
-      const data = await fetchSolicitacoes()
-      setRows(data)
-      setError('')
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error ? loadError.message : 'Não foi possível carregar os cadastros.',
-      )
-    } finally {
-      setLoading(false)
-    }
+  const refreshStats = useCallback(() => {
+    if (!isSupabaseConfigured) return
+
+    fetchSolicitacoesStats()
+      .then(setStats)
+      .catch((statsError) => {
+        console.error('[admin] falha ao carregar estatísticas', statsError)
+      })
   }, [])
+
+  useEffect(() => {
+    refreshStats()
+  }, [refreshStats])
 
   useEffect(() => {
     if (!isSupabaseConfigured) return
 
     let active = true
 
-    fetchSolicitacoes()
-      .then((data) => {
-        if (!active) return
-        setRows(data)
-        setError('')
-      })
-      .catch((loadError) => {
-        if (!active) return
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : 'Não foi possível carregar os cadastros.',
-        )
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
+    const timeout = window.setTimeout(() => {
+      setLoading(true)
+
+      fetchSolicitacoesPage({ page, pageSize: PAGE_SIZE, query, status: statusFilter })
+        .then(({ rows: nextRows, count }) => {
+          if (!active) return
+          setRows(nextRows)
+          setTotal(count)
+          setError('')
+        })
+        .catch((loadError) => {
+          if (!active) return
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : 'Não foi possível carregar os cadastros.',
+          )
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+    }, 300)
 
     return () => {
       active = false
+      window.clearTimeout(timeout)
     }
-  }, [])
+  }, [page, query, statusFilter, refreshToken])
+
+  function handleQueryChange(value: string) {
+    setQuery(value)
+    setPage(1)
+  }
+
+  function handleStatusChange(value: 'todos' | SolicitacaoStatus) {
+    setStatusFilter(value)
+    setPage(1)
+  }
 
   function handleRefresh() {
     setLoading(true)
-    void load()
+    setRefreshToken((current) => current + 1)
+    refreshStats()
   }
 
   function handleUpdated(updated: SolicitacaoRow) {
-    setRows((current) => current.map((row) => (row.id === updated.id ? updated : row)))
     setSelected(updated)
+    setRefreshToken((current) => current + 1)
+    refreshStats()
   }
 
-  const statusCounts = useMemo(
-    () =>
-      rows.reduce<Record<string, number>>((counts, row) => {
-        counts[row.status] = (counts[row.status] ?? 0) + 1
-        return counts
-      }, {}),
-    [rows],
-  )
+  const counts: Record<'todos' | SolicitacaoStatus, number> = {
+    todos: stats?.total ?? 0,
+    novo: stats?.novos ?? 0,
+    em_analise: stats?.emAnalise ?? 0,
+    aprovado: stats?.aprovados ?? 0,
+    reprovado: stats?.reprovados ?? 0,
+    concluido: stats?.concluidos ?? 0,
+  }
 
-  const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase()
-    const termDigits = onlyDigits(term)
-
-    return rows.filter((row) => {
-      if (statusFilter !== 'todos' && row.status !== statusFilter) return false
-      if (!term) return true
-
-      const text = [
-        row.nome_fantasia,
-        row.razao_social,
-        row.email,
-        row.cidade,
-        row.equipamento_interesse,
-        row.protocolo,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-
-      const cnpjMatch = termDigits.length > 0 && row.cnpj.includes(termDigits)
-      return cnpjMatch || text.includes(term)
-    })
-  }, [rows, query, statusFilter])
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const hasFilters = query.trim() !== '' || statusFilter !== 'todos'
 
   return (
     <div className="space-y-6">
@@ -158,7 +162,7 @@ export function RegistrationsPage() {
                 <input
                   type="search"
                   value={query}
-                  onChange={(event) => setQuery(event.target.value)}
+                  onChange={(event) => handleQueryChange(event.target.value)}
                   placeholder="Buscar por nome, CNPJ, cidade ou e-mail"
                   className="focus:border-brand-500 focus:ring-brand-500/15 h-11 w-full rounded-xl border border-slate-300 bg-white pr-3 pl-9 text-base text-slate-900 placeholder:text-slate-400 focus:ring-4 focus:outline-none sm:text-sm"
                 />
@@ -167,14 +171,12 @@ export function RegistrationsPage() {
               <div className="flex flex-wrap gap-2">
                 {statusFilterOptions.map((option) => {
                   const active = statusFilter === option.value
-                  const count =
-                    option.value === 'todos' ? rows.length : (statusCounts[option.value] ?? 0)
 
                   return (
                     <button
                       key={option.value}
                       type="button"
-                      onClick={() => setStatusFilter(option.value)}
+                      onClick={() => handleStatusChange(option.value)}
                       className={cn(
                         'inline-flex min-h-10 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors',
                         active
@@ -189,7 +191,7 @@ export function RegistrationsPage() {
                           active ? 'bg-brand-100 text-brand-700' : 'bg-slate-100 text-slate-500',
                         )}
                       >
-                        {count}
+                        {counts[option.value]}
                       </span>
                     </button>
                   )
@@ -197,7 +199,7 @@ export function RegistrationsPage() {
               </div>
 
               <p className="text-xs text-slate-500">
-                {filtered.length} de {rows.length} cadastro(s)
+                {total} cadastro(s) no total · {PAGE_SIZE} por página
               </p>
             </div>
           </Card>
@@ -235,32 +237,26 @@ export function RegistrationsPage() {
             </Card>
           ) : null}
 
-          {!loading && !error && filtered.length === 0 ? (
+          {!loading && !error && rows.length === 0 ? (
             <Card className="flex flex-col items-center justify-center p-10 text-center">
               <span className="flex size-12 items-center justify-center rounded-full bg-slate-100 text-slate-500">
-                {rows.length === 0 ? (
-                  <ClipboardList className="size-6" />
-                ) : (
-                  <Search className="size-6" />
-                )}
+                {!hasFilters ? <ClipboardList className="size-6" /> : <Search className="size-6" />}
               </span>
               <h3 className="mt-4 text-sm font-semibold text-slate-900">
-                {rows.length === 0
-                  ? 'Nenhum cadastro recebido ainda'
-                  : 'Nenhum cadastro encontrado'}
+                {!hasFilters ? 'Nenhum cadastro recebido ainda' : 'Nenhum cadastro encontrado'}
               </h3>
               <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500">
-                {rows.length === 0
+                {!hasFilters
                   ? 'Quando um cliente enviar o cadastro pela landing, ele aparecerá aqui.'
                   : 'Ajuste a busca ou o filtro de status para encontrar o cadastro.'}
               </p>
             </Card>
           ) : null}
 
-          {!loading && !error && filtered.length > 0 ? (
+          {!loading && !error && rows.length > 0 ? (
             <>
               <div className="grid gap-4 md:hidden">
-                {filtered.map((row) => {
+                {rows.map((row) => {
                   const meta = getStatusMeta(row.status)
 
                   return (
@@ -321,7 +317,7 @@ export function RegistrationsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {filtered.map((row) => {
+                      {rows.map((row) => {
                         const meta = getStatusMeta(row.status)
 
                         return (
@@ -362,6 +358,32 @@ export function RegistrationsPage() {
                       })}
                     </tbody>
                   </table>
+                </div>
+              </Card>
+
+              <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-slate-500">
+                  Página {page} de {totalPages} · {total} cadastro(s)
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 flex-1 sm:flex-none"
+                    onClick={() => setPage((current) => Math.max(1, current - 1))}
+                    disabled={page <= 1 || loading}
+                  >
+                    Anterior
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 flex-1 sm:flex-none"
+                    onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                    disabled={page >= totalPages || loading}
+                  >
+                    Próxima
+                  </Button>
                 </div>
               </Card>
             </>

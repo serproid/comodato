@@ -1,4 +1,3 @@
-import type { SolicitacaoInsert } from '@/lib/database.types'
 import { isSupabaseConfigured, supabase } from '@/lib/supabase'
 
 export type EquipmentRequest = {
@@ -27,6 +26,7 @@ export type EquipmentRequest = {
 export type SubmitResult = {
   protocol: string
   persisted: boolean
+  existing: boolean
 }
 
 const digits = (value: string) => value.replace(/\D/g, '')
@@ -43,53 +43,58 @@ function createProtocol() {
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
- * Envia o cadastro para o Supabase quando as variáveis VITE_SUPABASE_URL e
- * VITE_SUPABASE_ANON_KEY estão configuradas. Sem elas, mantém o stub local
- * (nada é gravado) para permitir testar o fluxo da interface.
+ * Envia o cadastro pela RPC `criar_solicitacao`.
+ *
+ * A inserção direta na tabela é bloqueada por RLS; a função no banco valida,
+ * normaliza, garante unicidade do CNPJ aprovado e devolve o protocolo.
  */
-export async function submitEquipmentRequest(payload: EquipmentRequest): Promise<SubmitResult> {
-  const protocol = createProtocol()
-
-  const row: SolicitacaoInsert = {
-    protocolo: protocol,
-    cnpj: digits(payload.cnpj),
-    razao_social: payload.razaoSocial || null,
-    situacao_cadastral: payload.situacaoCadastral || null,
-    cep: digits(payload.cep),
-    nome_fantasia: payload.business.trim(),
-    endereco: payload.street.trim(),
-    numero: payload.number.trim(),
-    complemento: payload.complement.trim() || null,
-    bairro: payload.district.trim(),
-    cidade: payload.city.trim(),
-    estado: payload.uf.trim().toUpperCase(),
-    email: payload.email.trim(),
-    telefone: digits(payload.phone),
-    whatsapp: digits(payload.phone),
-    tipo_atendimento: payload.operation,
-    faixa_faturamento: payload.revenue,
-    horario_funcionamento: payload.hours.join('; '),
-    restricao_entrega: payload.restriction === 'Sim',
-    equipamento_interesse: payload.equipment,
-    observacoes: payload.notes.trim() || null,
-    aceite_privacidade: payload.consent,
-    // Mantém coerência com a tela verde de aprovação. Ajuste quando houver
-    // uma análise comercial/validação real antes de aprovar.
-    status: 'aprovado',
-    origem: 'site',
-  }
-
+export async function submitEquipmentRequest(request: EquipmentRequest): Promise<SubmitResult> {
   if (!isSupabaseConfigured || !supabase) {
     await delay(700)
+    const protocol = createProtocol()
     console.info('[dev] cadastro simulado (Supabase não configurado)', { protocol })
-    return { protocol, persisted: false }
+    return { protocol, persisted: false, existing: false }
   }
 
-  const { error } = await supabase.from('solicitacoes').insert(row)
+  const payload = {
+    cnpj: digits(request.cnpj),
+    razao_social: request.razaoSocial.trim() || null,
+    situacao_cadastral: request.situacaoCadastral.trim() || null,
+    cep: digits(request.cep),
+    nome_fantasia: request.business.trim(),
+    endereco: request.street.trim(),
+    numero: request.number.trim(),
+    complemento: request.complement.trim() || null,
+    bairro: request.district.trim(),
+    cidade: request.city.trim(),
+    estado: request.uf.trim().toUpperCase(),
+    email: request.email.trim(),
+    telefone: digits(request.phone),
+    whatsapp: digits(request.phone),
+    tipo_atendimento: request.operation,
+    faixa_faturamento: request.revenue,
+    horario_funcionamento: request.hours.join('; '),
+    restricao_entrega: request.restriction === 'Sim',
+    equipamento_interesse: request.equipment,
+    observacoes: request.notes.trim() || null,
+    aceite_privacidade: request.consent,
+  }
+
+  const { data, error } = await supabase.rpc('criar_solicitacao', { p_payload: payload })
 
   if (error) {
-    throw new Error(`Falha ao salvar o cadastro: ${error.message}`)
+    throw new Error(error.message)
   }
 
-  return { protocol, persisted: true }
+  const created = Array.isArray(data) ? data[0] : null
+
+  if (!created?.protocolo) {
+    throw new Error('Não foi possível criar o cadastro.')
+  }
+
+  return {
+    protocol: created.protocolo,
+    persisted: true,
+    existing: Boolean(created.ja_existia),
+  }
 }

@@ -26,6 +26,7 @@ export type SolicitacaoRow = {
   aceite_privacidade: boolean
   status: string
   origem: string
+  search_text: string
   created_at: string
   updated_at: string
 }
@@ -105,6 +106,22 @@ export type Database = {
       consultar_cadastro_aprovado: {
         Args: { p_cnpj: string }
         Returns: { protocolo: string }[]
+      }
+      criar_solicitacao: {
+        Args: { p_payload: Json }
+        Returns: { protocolo: string; ja_existia: boolean }[]
+      }
+      solicitacoes_stats: {
+        Args: Record<string, never>
+        Returns: {
+          total: number
+          aprovados: number
+          em_analise: number
+          reprovados: number
+          concluidos: number
+          novos: number
+          mensal: { mes: string; total: number }[]
+        }
       }
     }
     Enums: { [_ in never]: never }

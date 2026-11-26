@@ -1,7 +1,6 @@
 import type { SolicitacaoRow } from '@/lib/database.types'
+import { onlyDigits } from '@/lib/format'
 import { supabase } from '@/lib/supabase'
-
-export const SOLICITACAO_LIMIT = 500
 
 export type SolicitacaoStatus = 'novo' | 'em_analise' | 'aprovado' | 'reprovado' | 'concluido'
 
@@ -32,11 +31,80 @@ export const statusActionOrder: SolicitacaoStatus[] = [
   'novo',
 ]
 
+export type SolicitacoesPageParams = {
+  page: number
+  pageSize: number
+  query: string
+  status: 'todos' | SolicitacaoStatus
+}
+
+export type SolicitacoesPage = {
+  rows: SolicitacaoRow[]
+  count: number
+}
+
+export type SolicitacoesStats = {
+  total: number
+  aprovados: number
+  emAnalise: number
+  reprovados: number
+  concluidos: number
+  novos: number
+  mensal: { mes: string; total: number }[]
+}
+
 export function getStatusMeta(status: string) {
   return statusMeta[status as SolicitacaoStatus] ?? { label: status, tone: 'neutral' as const }
 }
 
-export async function fetchSolicitacoes(): Promise<SolicitacaoRow[]> {
+function normalizeSearchTerm(value: string) {
+  const cleaned = value.trim()
+  if (!cleaned) return ''
+
+  const digits = onlyDigits(cleaned)
+  if (digits.length > 0 && !/[a-z]/i.test(cleaned)) {
+    return digits
+  }
+
+  return cleaned.toLowerCase().replace(/[%_]/g, ' ').trim().slice(0, 80)
+}
+
+export async function fetchSolicitacoesPage({
+  page,
+  pageSize,
+  query,
+  status,
+}: SolicitacoesPageParams): Promise<SolicitacoesPage> {
+  if (!supabase) {
+    throw new Error('Supabase não configurado.')
+  }
+
+  let request = supabase.from('solicitacoes').select('*', { count: 'exact' })
+
+  if (status !== 'todos') {
+    request = request.eq('status', status)
+  }
+
+  const term = normalizeSearchTerm(query)
+  if (term) {
+    request = request.ilike('search_text', `%${term}%`)
+  }
+
+  const from = (page - 1) * pageSize
+
+  const { data, count, error } = await request
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(from, from + pageSize - 1)
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  return { rows: data ?? [], count: count ?? 0 }
+}
+
+export async function fetchRecentSolicitacoes(limit = 5): Promise<SolicitacaoRow[]> {
   if (!supabase) {
     throw new Error('Supabase não configurado.')
   }
@@ -45,13 +113,45 @@ export async function fetchSolicitacoes(): Promise<SolicitacaoRow[]> {
     .from('solicitacoes')
     .select('*')
     .order('created_at', { ascending: false })
-    .limit(SOLICITACAO_LIMIT)
+    .limit(limit)
 
   if (error) {
     throw new Error(error.message)
   }
 
   return data ?? []
+}
+
+export async function fetchSolicitacoesStats(): Promise<SolicitacoesStats> {
+  if (!supabase) {
+    throw new Error('Supabase não configurado.')
+  }
+
+  const { data, error } = await supabase.rpc('solicitacoes_stats')
+
+  if (error) {
+    throw new Error(error.message)
+  }
+
+  const stats = data ?? {
+    total: 0,
+    aprovados: 0,
+    em_analise: 0,
+    reprovados: 0,
+    concluidos: 0,
+    novos: 0,
+    mensal: [],
+  }
+
+  return {
+    total: stats.total ?? 0,
+    aprovados: stats.aprovados ?? 0,
+    emAnalise: stats.em_analise ?? 0,
+    reprovados: stats.reprovados ?? 0,
+    concluidos: stats.concluidos ?? 0,
+    novos: stats.novos ?? 0,
+    mensal: Array.isArray(stats.mensal) ? stats.mensal : [],
+  }
 }
 
 export async function updateSolicitacaoStatus(
